@@ -80,3 +80,41 @@ div.econ-recusa-linha{grid-column:1/-1;margin:2px 0 8px}
 
 /* o chip do topo só aparece com texto (na tela de erro ele fica vazio) */
 .topo .chip:empty{display:none}
+
+/* ---------- Rotina (telas/rotina.js): a linha por conta do mockup (.conta-row) ganha a coluna do saldo do extrato × calculado.
+   Cores só dos tokens: verde confere · vermelho não bate · âmbar (processo) sem extrato · cinzas «sem saldo no extrato» e «sem uso», que não são erro. ---------- */
+.conta-row.rt{grid-template-columns:minmax(0,1fr) minmax(0,.85fr) 196px 212px auto}
+.conta-row .cr-s{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;min-width:0}
+.conta-row .cr-s .pil{white-space:normal}
+.rt-pq{display:block;font-size:.875rem;font-weight:500;line-height:1.35;color:var(--txt-2)}
+.conta-row.rt-diverge .cr-n b{color:var(--neg-t)}
+.conta-row .cr-d .rt-bad{color:var(--neg-t);font-weight:500}
+.conta-row .cr-d .rt-tira-d{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.conta-row .cr-d .tira{display:inline-grid}
+/* tira de 12 meses: «sem saldo impresso» num cinza ≥ 3:1 contra o branco (mistura de tokens) e «sem uso» vazado; o 1º e o último mês escritos embaixo (crítica C4b, item 7) */
+.tira i.am{background:var(--atencao)} .tira i.cz{background:color-mix(in srgb,var(--txt-2) 66%,var(--sup))} .tira i.su{background:transparent;box-shadow:inset 0 0 0 1.5px var(--borda-forte)}
+.rt-tira{display:inline-grid;gap:2px;justify-items:stretch}
+.rt-tira-m{display:flex;justify-content:space-between;gap:8px;font-size:.8125rem;font-weight:500;color:var(--txt-2);line-height:1.2}
+.rt-leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.875rem;font-weight:500;color:var(--txt-2)}
+.rt-leg span{display:inline-flex;align-items:center;gap:6px}
+.rt-leg i{width:10px;height:16px;border-radius:3px;background:var(--borda-forte)}
+.rt-leg i.ok{background:var(--sobra)} .rt-leg i.bad{background:var(--neg)} .rt-leg i.am{background:var(--atencao)} .rt-leg i.cz{background:color-mix(in srgb,var(--txt-2) 66%,var(--sup))} .rt-leg i.su{background:transparent;box-shadow:inset 0 0 0 1.5px var(--borda-forte)}
+/* cartões do topo: o veredito «o mês fecha?» numa linha própria; nada some com reticências */
+.aviso + .rt-faixa{margin-top:12px}
+.rt-faixa .fx-lin{flex-wrap:wrap}
+.rt-faixa .fx-lin>span:not(.pil){white-space:normal;overflow:visible}
+.rt-faixa .rt-vered{flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;color:var(--txt-1);font-weight:500}
+@media (min-width:768px){ .conta-row .cr-d .rt-tira-d{display:none} }
+@media (max-width:1179px){
+  .conta-row.rt{grid-template-columns:minmax(0,1fr) auto}
+  .conta-row.rt .cr-c{grid-column:1/-1;order:5}
+  .conta-row.rt .cr-t{grid-column:1/-1;order:6}
+  .conta-row.rt .cr-s{grid-column:1/-1;order:7}
+}
+@media (max-width:767px){
+  .rt-leg{gap:2px 10px;font-size:.8125rem}
+  .conta-row > .rt-tira{display:none}
+  .rt-faixa .faixa{display:grid;grid-template-columns:minmax(0,1fr);overflow:visible;margin:0;padding:0}
+  .rt-faixa .fx{flex:none}
+  .conta-row.rt .cr-t .btn.link.peq{min-height:44px}
+}

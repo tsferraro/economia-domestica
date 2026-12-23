@@ -87,9 +87,10 @@ const ICO = {
 /* v9 (onda 9): a aba «Orçamento» vira «Simulação {ano seguinte}»; o ano vem de D.v9.simulacao.ano_sim (fallback: ano do livro + 1) — nunca um ano escrito no código */
 const ANO_SIM0 = (((D.v9 || {}).simulacao || {}).ano_sim) || ((((D.v8 || {}).meta || {}).ano) || new Date().getFullYear()) + 1;
 const TELAS = [
-  {id:'painel', nome:'Painel', ico:'painel'}, {id:'orcamento', nome:'Simulação ' + ANO_SIM0, curto:'Simulação', ico:'orcamento'}, {id:'livro', nome:'Livro-Caixa', curto:'Livro', ico:'livro'}
+  {id:'painel', nome:'Painel', ico:'painel'}, {id:'orcamento', nome:'Simulação ' + ANO_SIM0, curto:'Simulação', ico:'orcamento'}, {id:'livro', nome:'Livro-Caixa', curto:'Livro', ico:'livro'},
+  {id:'rotina', nome:'Rotina', ico:'rotina', g:'ajustes'}
 ];
-const GRUPOS = [];   // menu: botões principais + «Análises ▸» e «Ajustes ▸» (contrato da v5)
+const GRUPOS = [{id:'ajustes', nome:'Ajustes', ico:'ajustes'}];   // menu: botões principais + «Análises ▸» e «Ajustes ▸» (contrato da v5)
 const PRINCIPAIS = ['painel', 'orcamento', 'livro'];
 const icone = id => '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + ICO[id] + '</svg>';
 const SETA = '<svg class="seta" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3l5 5-5 5"/></svg>';

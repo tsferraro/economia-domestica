@@ -1,6 +1,7 @@
 /* app.js · a casca do app «Economia Doméstica» (ADR-003): login, leitura do árbitro, fila de gravações, orçado gravado, estados.
  *
- * As TELAS (Painel, Simulação, Livro-Caixa) são o código do mockup aprovado, derivado por tools/derivar_telas.py para telas/*.js.
+ * As TELAS (Painel, Simulação, Livro-Caixa) são o código do mockup aprovado, derivado por tools/derivar_telas.py para telas/*.js;
+ * a Rotina é telas/rotina.js, escrita à mão sobre as mesmas peças (o mockup não tinha saldo × calculado nem o log das rodadas).
  * Esta casca fica em volta delas e é a única que fala com o mundo:
  *   · lê os números SÓ do árbitro (api.js → lerTela), remonta a árvore (telas/leitura.js) e só então carrega as telas;
  *   · nada de número no aparelho: o que o mockup guardava em localStorage vive em ECON.mem (memória da página); no aparelho ficam só a
@@ -408,7 +409,8 @@
   // SPEC, «Rodapé novo»: dados até · rodada de · N gravações entram na próxima rodada
   ECON.rodape = function () {
     var D = ECON.D, rod = D.rodada || null, n = Object.keys(ESTADO).filter(function (id) { return ESTADO[id].estado === 'gravado'; }).length;
-    var mf = D.v4.meta.mes_fechado, M3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+    // «mês fechado» com uma fonte só: a do chip do topo (v6.meta, senão v5.meta), como telas/painel.js lê; o v4.meta só na falta (crítica C4b, G2)
+    var MM = (D.v6 && D.v6.meta) || (D.v5 && D.v5.meta) || {}, mf = MM.mes_fechado || D.v4.meta.mes_fechado, M3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
     var mes = M3[+mf.slice(5, 7) - 1] + '/' + mf.slice(2, 4);
     var cambio = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(D.v4.meta.cambio_media);
     return '<footer class="rodape"><span>dados até ' + h(mes) + ' · rodada de ' + h(rod && rod.rodada_em ? dataHora(rod.rodada_em) : D.meta.gerado_em) + '</span><span>mês fechado: ' + h(mes) + ' · câmbio médio 1 € = R$ ' + cambio + '</span><span>' +
@@ -551,6 +553,25 @@
     var c = casa(); if (c) c.toast('Uma edição do Livro-Caixa não entrou. Toque em «Ver», na faixa do topo.');
   }
 
+  // ---------------------------------------------------------------- Rotina (carrega quando a pessoa abre; telas/rotina.js é escrita à mão)
+  var rotina = { estado: 'nada' };
+  ECON.verRotina = function () {
+    if (rotina.estado === 'pronto') return window.viewRotina();
+    if (rotina.estado === 'erro') return '<div class="econ-estado" role="alert"><h2>Não consegui ler a Rotina agora.</h2><p>Pode ser a rede ou o servidor; nada é mostrado pela metade.</p><p><button class="btn prim" type="button" data-econ="tentar-rotina">Tentar de novo</button></p></div>';
+    if (rotina.estado === 'nada') carregarRotina();
+    return ESQUELETO;
+  };
+  function carregarRotina() {
+    rotina.estado = 'carregando';
+    lerTela('rotina').then(function (r) {
+      if (!r.ok || r.rodada_id !== rodadaLida) throw new Error(r.motivo || 'rodada trocou');
+      Leitura.remontar({ rotina: r.dado }, ECON.D);
+      if (Leitura.faltando(ECON.D, ['rotina']).length) throw new Error('rotina incompleta');
+      return carregarScripts(['telas/rotina.js']);
+    }).then(function () { rotina.estado = 'pronto'; if (rotaAtual() === 'rotina') casa().render(false); },
+      function (e) { if (window.console) console.warn('rotina', e && e.message); rotina.estado = 'erro'; if (rotaAtual() === 'rotina') casa().render(false); });
+  }
+
   // ---------------------------------------------------------------- eventos da casca
   function depoisDasTelas() {
     obs = new MutationObserver(agendarDecorar);
@@ -574,6 +595,7 @@
     if (b.dataset.act === 'econ-assinar') { if (c) c.toast('O servidor ainda não assina o orçamento: nada foi gravado. Os valores digitados já estão gravados, linha a linha.'); return; }
     if (a === 'tentar') { aberto = false; abrir(); }
     else if (a === 'tentar-livro') { livro.estado = 'nada'; if (c) c.render(false); }
+    else if (a === 'tentar-rotina') { rotina.estado = 'nada'; if (c) c.render(false); }
     else if (a === 'recusa') resolverRecusa(b.dataset.id, b.dataset.acao);
     else if (a === 'entrar') { try { google.accounts.id.prompt(); } catch (e) { /* sem GIS */ } }
     else if (a === 'ver-recusadas') verRecusadas();

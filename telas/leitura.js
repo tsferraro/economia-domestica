@@ -24,11 +24,12 @@
       'v9.simulacao', 'v9.salario_to_2026', 'v9.transferencias', 'v9.creditos_fora', 'v9.faturas',
     ],
     livro: ['livro', 'rotina.contas'],
+    rotina: ['rotina.contas', 'rotina.matriz_conta_mes', 'rotina.passos_fechamento', 'rotina.rodadas', 'rotina.cobrado_desde'],
   };
   // vêm se o motor publicar; a tela funciona sem eles (sem «rodada», o rodapé mostra a hora em que o dado foi gerado)
-  var OPCIONAIS = { comum: ['rodada'], painel: [], livro: [] };
+  var OPCIONAIS = { comum: ['rodada'], painel: [], livro: [], rotina: ['v4.avisos_extrato'] };   // Rotina: o motor publica as folhas do aviso (CONTRATO, Publicado:rotina); a tela funciona sem ele
   // que telas do árbitro cada tela do app pede (o Livro-Caixa é o mais pesado e só vem quando a pessoa o abre)
-  var TELAS_DO_APP = { painel: ['comum', 'painel'], orcamento: ['comum', 'painel'], livro: ['comum', 'painel', 'livro'] };
+  var TELAS_DO_APP = { painel: ['comum', 'painel'], orcamento: ['comum', 'painel'], livro: ['comum', 'painel', 'livro'], rotina: ['comum', 'painel', 'rotina'] };
 
   function ehObjeto(o) { return o !== null && typeof o === 'object' && !Array.isArray(o); }
   function objetoVazio(o) { return ehObjeto(o) && Object.keys(o).length === 0; }

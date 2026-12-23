@@ -2,7 +2,7 @@
    mude a lista TROCAS do gerador e rode de novo. Parte «casca». */
 "use strict";
 /* ===================== roteador, casca e eventos (v5: menu agrupado · Painel · Fluxo de caixa) ===================== */
-const VIEWS = {painel:viewPainel, orcamento:viewOrcamento, livro:() => ECON.verLivro()};
+const VIEWS = {painel:viewPainel, orcamento:viewOrcamento, livro:() => ECON.verLivro(), rotina:() => ECON.verRotina(), mais:viewMais};
 const ALIAS = {mes:'painel', simulacao:'orcamento'};   // onda 11 (M1): «Pedir ajuste» não é tela; #ajuste abre o pop-up do botão do topo
 function rota(){ const h = (location.hash || '#painel').slice(1).split('/'), id = ALIAS[h[0]] || h[0]; return VIEWS[id] ? id : 'painel'; }
 const grupoDe = id => (TELAS.find(t => t.id === id) || {}).g || null;
@@ -11,10 +11,15 @@ function nav(id){
   const link = (t, sub) => '<a href="#' + t.id + '"' + (t.id === id ? ' aria-current="page"' : '') + '>' + icone(t.ico) + esc(sub ? t.nome : t.nome) + '</a>';
   const grupo = g => { const ab = S.menuFecha === g.id ? false : (S.menu[g.id] || g0 === g.id); return '<button class="side-g" type="button" data-act="menu-g" data-v="' + g.id + '" aria-expanded="' + ab + '"' + (g0 === g.id ? ' aria-current="true"' : '') + '>' + icone(g.ico) + esc(g.nome) + SETA + '</button>' + (ab ? '<div class="side-sub">' + TELAS.filter(t => t.g === g.id).map(t => link(t, true)).join('') + '</div>' : ''); };
   $('#side').innerHTML = '<div class="marca"><i>E</i><span>Economia Doméstica</span></div>' + TELAS.filter(t => !t.g).map(t => link(t)).join('') + GRUPOS.map(grupo).join('') +
-    '<div class="rodape-side"><div class="leg-blocos">' + ['1', '2', '3', '4', '5', '6'].map(n => '<span><i style="background:' + COR[n] + '"></i>' + n + ' · ' + esc(NOME[n]) + '</span>').join('') + '</div><span>dados até ' + esc(mesPt(MT.mes_fechado)) + ' · ' + esc(M.gerado_em) + '</span></div>';
+    '<div class="rodape-side"><div class="leg-blocos">' + ['1', '2', '3', '4', '5', '6'].map(n => '<span><i style="background:' + COR[n] + '"></i>' + n + ' · ' + esc(NOME[n]) + '</span>').join('') + '</div><span>dados até ' + esc(mesPt(((D.v6 && D.v6.meta) || (D.v5 && D.v5.meta) || MT).mes_fechado || MT.mes_fechado)) + ' · ' + esc(M.gerado_em) + '</span></div>';
   const ativoMobile = PRINCIPAIS.includes(id) ? id : (g0 || 'analises');
   $('#tabbar').innerHTML = PRINCIPAIS.map(p => { const t = TELAS.find(x => x.id === p); return '<a href="#' + p + '"' + (ativoMobile === p ? ' aria-current="page"' : '') + '>' + icone(t.ico) + '<span>' + esc(t.curto || t.nome) + '</span></a>'; }).join('') +
     GRUPOS.map(g => '<a href="#mais/' + g.id + '"' + (ativoMobile === g.id ? ' aria-current="page"' : '') + '>' + icone(g.ico) + '<span>' + esc(g.nome) + '</span></a>').join('');
+}
+function viewMais(){
+  const gid = (location.hash.split('/')[1] || 'analises'), g = GRUPOS.find(x => x.id === gid) || GRUPOS[0];
+  return tit(g.nome) + '<ul class="lista painel">' + TELAS.filter(t => t.g === g.id).map(t => '<li><a href="#' + t.id + '" style="display:flex;gap:14px;align-items:center;min-height:52px;width:100%;text-decoration:none;color:var(--txt-1);font-size:1.0625rem;font-weight:500">' + icone(t.ico) + esc(t.nome) + '</a></li>').join('') + '</ul>' +
+    (g.id === 'ajustes' ? '<div class="secao"><button class="btn" type="button" data-act="tema">Alternar tema claro/escuro</button></div>' : '') + rodape();
 }
 function render(manterScroll){
   const id = rota(), y = window.scrollY;
