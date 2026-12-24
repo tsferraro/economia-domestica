@@ -7,7 +7,7 @@
  * CAMINHOS é a ÚNICA lista do que as telas da C3 precisam. Três usos, um endereço:
  *   1. a página confere, ao abrir, se o árbitro trouxe os obrigatórios (`faltando`); se não trouxe, mostra o erro de leitura, nunca número pela metade;
  *   2. a prévia local (tools/previa.js) publica exatamente estes caminhos;
- *   3. é o pedido ao motor: `gerar_dados_app.py` tem de publicar estes caminhos em `comum`, `painel` e `livro`.
+ *   3. é o pedido ao motor: `gerar_dados_app.py` tem de publicar estes caminhos em cada tela (CAMINHOS_DA_PAGINA).
  * Painel e Simulação leem o mesmo dado (a Simulação parte do orçado do ano corrente), por isso não há lista «simulacao».
  */
 (function (raiz, fabrica) {
@@ -25,11 +25,17 @@
     ],
     livro: ['livro', 'rotina.contas'],
     rotina: ['rotina.contas', 'rotina.matriz_conta_mes', 'rotina.passos_fechamento', 'rotina.rodadas', 'rotina.cobrado_desde'],
+    // C6a (PT-4): Viagens (com a Casa × férias, publicada à parte como «casa_ferias»), Anos e Fluxo de caixa
+    viagens: ['v8.viagens_analise', 'v8.viagens_planejador', 'v4.viagens', 'v9.viagens_historicas'],
+    casa_ferias: ['casa_x'],
+    anos: ['anos.custo_ano', 'anos.marcos_ano', 'anos.lista', 'anos.marcos'],
+    fluxo: ['v9.fluxo.fluxo_previsto', 'v9.fluxo.fluxo_caixa', 'v9.fluxo.caixa', 'v9.fluxo.contas_sem_saldo_inicial', 'receitas.reembolsos.mandu', 'vencimentos'],
   };
   // vêm se o motor publicar; a tela funciona sem eles (sem «rodada», o rodapé mostra a hora em que o dado foi gerado)
-  var OPCIONAIS = { comum: ['rodada'], painel: [], livro: [], rotina: ['v4.avisos_extrato'] };   // Rotina: o motor publica as folhas do aviso (CONTRATO, Publicado:rotina); a tela funciona sem ele
+  var OPCIONAIS = { comum: ['rodada'], painel: [], livro: [], rotina: ['v4.avisos_extrato', 'rotina.fila_a_classificar', 'rotina.n_a_classificar', 'rotina.plano_classificar'], viagens: [], casa_ferias: [], anos: [], fluxo: [] };   // Rotina: o motor publica as folhas do aviso (CONTRATO, Publicado:rotina); a tela funciona sem ele; a fila «a classificar» e o plano dela (C5, CONTRATO «Rotina») idem: sem eles, a seção não aparece
   // que telas do árbitro cada tela do app pede (o Livro-Caixa é o mais pesado e só vem quando a pessoa o abre)
-  var TELAS_DO_APP = { painel: ['comum', 'painel'], orcamento: ['comum', 'painel'], livro: ['comum', 'painel', 'livro'], rotina: ['comum', 'painel', 'rotina'] };
+  var TELAS_DO_APP = { painel: ['comum', 'painel'], orcamento: ['comum', 'painel'], livro: ['comum', 'painel', 'livro'], rotina: ['comum', 'painel', 'rotina'],
+    viagens: ['comum', 'painel', 'viagens', 'casa_ferias'], anos: ['comum', 'painel', 'anos'], fluxo: ['comum', 'painel', 'fluxo'] };   // casa_ferias é opcional em Viagens (a seção mostra o estado dela)
 
   function ehObjeto(o) { return o !== null && typeof o === 'object' && !Array.isArray(o); }
   function objetoVazio(o) { return ehObjeto(o) && Object.keys(o).length === 0; }

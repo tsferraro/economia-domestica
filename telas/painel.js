@@ -761,6 +761,7 @@ function mascaraNum(s){
     if (/^\d$/.test(m)) return m;                                                        // um algarismo só nunca é valor (número do bloco, contagem)
     if (/^\d+$/.test(m) && !/(€|\$)\s?$/.test(antes) && /^\s?(lan[çc]amentos?\b|linhas?\b|de\s\d+\s(lan|linh))/.test(depois)) return m;   // onda 12: «4.942 de 8.514 lançamentos» é contagem, não valor
     if (/[A-Za-z]$/.test(antes)) return m;                                               // código colado a letra (E30, D62) não é valor
+    if (i === 0 && /^\d{1,2}(\.\d{1,2}){1,2}$/.test(m) && /^\s[A-Za-zÀ-ÿ]/.test(depois)) return m;   // C5, m1: código do plano no começo do nome («2.1 Casa»)
     if (/^\s?(m\b|meses\b|mês\b|×)/.test(depois) || /×\s?$/.test(antes)) return m;         // 12 m · × 10 meses · 2×
     if (/^\d{1,2}$/.test(m) && +m <= 31 && /^\s?(lan[çc]amentos?|parcelas?|linhas?|itens?|item|dias?|pessoas?|valores?|viagens?|contas?|compras?|vezes|de\s\d|no per)/.test(depois)) return m;   // contagem
     return MASCARA;
@@ -769,7 +770,7 @@ function mascaraNum(s){
 function mascararTexto(){ if (!OCULTO) return; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), L = []; let n; while ((n = w.nextNode())) if (n.nodeValue && /\d/.test(n.nodeValue) && !(n.parentElement && n.parentElement.closest('script,style'))) L.push(n); L.forEach(t => { t.nodeValue = mascaraNum(t.nodeValue); }); document.querySelectorAll('[title],[aria-label]').forEach(el => ['title', 'aria-label'].forEach(k => { const v = el.getAttribute(k); if (v && /\d/.test(v)) el.setAttribute(k, mascaraNum(v)); })); }
 function mascaraHtml(h){ if (!OCULTO) return h; return String(h).replace(/>([^<]*)</g, (m, t) => /\d/.test(t) ? '>' + mascaraNum(t) + '<' : m).replace(/\b(title|aria-label|placeholder|data-txt|data-msg)="([^"]*)"/g, (m, k, v) => /\d/.test(v) ? k + '="' + mascaraNum(v) + '"' : m); }   // e30 (conferidor): a máscara já no HTML montado — o rodapé («câmbio 1 € = R$ X»), a legenda do desvio, texto da camada e o exemplo do Pedir ajuste saem mascarados da própria tela
 function trocaPlanHtml(h){ return String(h).replace(/>([^<]*)</g, (m, t) => /planejad/i.test(t) ? '>' + trocaPlan(t) + '<' : m).replace(/\b(title|aria-label|placeholder|data-txt|data-msg)="([^"]*)"/g, (m, k, v) => /planejad/i.test(v) ? k + '="' + trocaPlan(v) + '"' : m); }   // conferidor onda 11: um termo só já no HTML montado
-function posRender(){ termoOrcado(); mascararCampos(); mascararTexto(); ajustarBarras(); }
+function posRender(){ termoOrcado(); mascararCampos(); mascararTexto(); ajustarBarras(); if (typeof livrarRotulos === 'function') livrarRotulos(); }
 /* v10 (item 13): o chip da meta sai da MESMA base que o número ao lado (a poupança da janela escolhida no Resultado) — antes lia a poupança orçada (BO.res) e dizia «faltam 6,2 pp» ao lado de 3,0 % × 15 % — e traz o valor nominal (meta × entradas − sobra) */
 const resAtual = () => janelaV(janAtual()) || (R7.realizado_ano || {}).com_a_receber || null;
 function metaPill7(res, o){

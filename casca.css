@@ -91,14 +91,14 @@ div.econ-recusa-linha{grid-column:1/-1;margin:2px 0 8px}
 .conta-row .cr-d .rt-bad{color:var(--neg-t);font-weight:500}
 .conta-row .cr-d .rt-tira-d{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
 .conta-row .cr-d .tira{display:inline-grid}
-/* tira de 12 meses: «sem saldo impresso» num cinza ≥ 3:1 contra o branco (mistura de tokens) e «sem uso» vazado; o 1º e o último mês escritos embaixo (crítica C4b, item 7) */
-.tira i.am{background:var(--atencao)} .tira i.cz{background:color-mix(in srgb,var(--txt-2) 66%,var(--sup))} .tira i.su{background:transparent;box-shadow:inset 0 0 0 1.5px var(--borda-forte)}
+/* tira de 12 meses: «sem saldo impresso» num cinza ≥ 3:1 contra o branco (mistura de tokens) e «sem uso» vazado, com o contorno no mesmo cinza (3,58:1; era 1,84:1, BACKLOG 553); o 1º e o último mês escritos embaixo (crítica C4b, item 7) */
+.tira i.am{background:var(--atencao)} .tira i.cz{background:color-mix(in srgb,var(--txt-2) 66%,var(--sup))} .tira i.su{background:transparent;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--txt-2) 66%,var(--sup))}
 .rt-tira{display:inline-grid;gap:2px;justify-items:stretch}
 .rt-tira-m{display:flex;justify-content:space-between;gap:8px;font-size:.8125rem;font-weight:500;color:var(--txt-2);line-height:1.2}
 .rt-leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.875rem;font-weight:500;color:var(--txt-2)}
 .rt-leg span{display:inline-flex;align-items:center;gap:6px}
 .rt-leg i{width:10px;height:16px;border-radius:3px;background:var(--borda-forte)}
-.rt-leg i.ok{background:var(--sobra)} .rt-leg i.bad{background:var(--neg)} .rt-leg i.am{background:var(--atencao)} .rt-leg i.cz{background:color-mix(in srgb,var(--txt-2) 66%,var(--sup))} .rt-leg i.su{background:transparent;box-shadow:inset 0 0 0 1.5px var(--borda-forte)}
+.rt-leg i.ok{background:var(--sobra)} .rt-leg i.bad{background:var(--neg)} .rt-leg i.am{background:var(--atencao)} .rt-leg i.cz{background:color-mix(in srgb,var(--txt-2) 66%,var(--sup))} .rt-leg i.su{background:transparent;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--txt-2) 66%,var(--sup))}
 /* cartões do topo: o veredito «o mês fecha?» numa linha própria; nada some com reticências */
 .aviso + .rt-faixa{margin-top:12px}
 .rt-faixa .fx-lin{flex-wrap:wrap}
@@ -118,3 +118,60 @@ div.econ-recusa-linha{grid-column:1/-1;margin:2px 0 8px}
   .rt-faixa .fx{flex:none}
   .conta-row.rt .cr-t .btn.link.peq{min-height:44px}
 }
+
+/* ---------- C5 · fila «a classificar» da Rotina (telas/rotina.js): uma linha por item do extrato; data · descrição · valor em cima, a escolha embaixo.
+   Teal só no «Gravar»; o palpite é pílula cinza; «classificada» verde; «não entrou» vermelho, com o porquê escrito. ---------- */
+.cls-como{margin:0 0 12px;color:var(--txt-2);font-size:.9375rem;line-height:1.5;max-width:72ch}
+.cls-lista{display:grid;gap:0;padding:4px 18px}
+.cls-linha{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:6px 14px;align-items:baseline;padding:14px 0;border-bottom:1px solid var(--borda)}
+.cls-linha:last-child{border-bottom:0}
+.cls-q{font-size:.875rem;font-weight:500;color:var(--txt-2);font-variant-numeric:tabular-nums}
+.cls-t{display:grid;gap:2px;min-width:0} .cls-t b{font-weight:600;overflow-wrap:anywhere}
+.cls-v{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.cls-f,.cls-palp,.cls-e{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;min-width:0}
+.cls-palp,.cls-e{align-items:center;font-size:.875rem;color:var(--txt-2)}
+.cls-e.cls-bad>span:not(.pil){color:var(--neg-t);font-weight:500}
+.cls-campo{display:grid;gap:4px;min-width:0;flex:1 1 200px;max-width:320px} .cls-campo select{width:100%}
+.cls-dup{display:inline-flex;align-items:center;gap:8px;min-height:48px;font-size:.9375rem;cursor:pointer}
+.cls-dup input{width:20px;height:20px;accent-color:var(--marca)}
+.cls-linha.feita .cls-t b{font-weight:500}
+.cls-acoes{margin-top:14px}
+@media (max-width:767px){
+  .cls-lista{padding:2px 14px}
+  .cls-linha{grid-template-columns:minmax(0,1fr) auto}
+  .cls-q{grid-column:1/-1}
+  .cls-f,.cls-palp,.cls-e{grid-column:1/-1}
+  .cls-campo{flex-basis:100%;max-width:none}
+}
+/* C5 · Pedir ajuste (telas/pedir.js): o resultado no pop-up — o pedido citado, a proposta em 1 linha; nada finge ter gravado o que não gravou */
+.pa-res{display:grid;gap:10px} .pa-res h4{margin:0;font-size:1rem;font-weight:600}
+.pa-res p{margin:0;line-height:1.5} .pa-prop{font-size:1rem}
+.pa-cit{display:grid;gap:2px;padding:10px 12px;border-radius:10px;background:var(--sup-2);font-size:.9375rem;overflow-wrap:anywhere;white-space:pre-wrap}
+.fab-pop .pa-res + .linha-acoes,.fab-pop .aviso + .pedir{margin-top:12px}
+
+/* ---------- C6a · Anos: o gráfico único (estudo 21) e a regra 430 (telas/estudos.js) ---------- */
+/* a linha do total passa por cima das colunas e por baixo dos valores: a coluna não abre camada própria, e o valor fica acima da linha */
+.an-graf button.col-c{z-index:auto}
+.an-graf .col-v{z-index:3}
+.an-linha{position:absolute;left:0;width:100%;z-index:2;pointer-events:none;overflow:visible}
+.an-pt{position:absolute;width:9px;height:9px;border-radius:50%;transform:translate(-50%,-50%);background:var(--sup);border:2px solid var(--txt-1);z-index:2;pointer-events:none}
+.an-pt.sel{width:13px;height:13px}
+.an-band{position:absolute;top:4px;transform:translateX(-50%);z-index:3;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:.8125rem;font-weight:600;line-height:1.3;color:var(--txt-2);background:var(--sup);border:1px solid var(--borda);padding:2px 8px;border-radius:999px;pointer-events:none}
+.an-band::before,.leg-q i.an-leg-band{content:'';display:inline-block;flex:none;width:8px;height:8px;border-radius:2px;background:var(--txt-2)}
+@container (max-width:640px){.an-band:not(.sel){padding:4px}.an-band:not(.sel) .t{display:none}}   /* gráfico estreito: o nome do marco aparece só no ano escolhido, como o valor da coluna */
+.leg-q i.an-leg-linha{width:18px;height:3px;border-radius:2px;vertical-align:3px}
+.leg-q i.an-leg-band{vertical-align:0}
+.r430-fio{position:absolute;height:1px;background:var(--txt-2);transform-origin:0 0;z-index:2;pointer-events:none}
+/* Fluxo, curva do saldo no celular: o rótulo longo quebra em 2 linhas e a curva ganha altura, para sobrar lugar livre entre as duas linhas (regra 430) */
+@media (max-width:640px){.curva{height:240px}.curva-l .apoio{display:block}}
+
+/* ---------- C6a · conserto da crítica independente (handoffs/2026-12-23_critica-C6a-telas-3.md) ---------- */
+/* M3 · alvo de toque ≥ 48 px sem mudar o desenho: em volta do controle pequeno, uma área invisível (::before) de pelo menos 48 × 48 recebe o toque */
+.info-b,.plj-lock,.fp.peq,.btn.peq,.btn.link,button[data-act="det"]{position:relative}
+.info-b::before,.plj-lock::before,.fp.peq::before,.btn.peq::before,.btn.link::before,button[data-act="det"]:not(.det-b)::before{content:'';position:absolute;left:50%;top:50%;width:max(100%,48px);height:max(100%,48px);transform:translate(-50%,-50%)}
+/* M3 · Anos no celular: com muitas colunas, o gráfico rola de lado e cada coluna tem ≥ 48 px (o mesmo recurso do Ano a ano do Painel); estudos.js põe o ano escolhido no meio */
+/* a figura .an-graf é ela mesma o container (.col): a rolagem vale sempre (sem efeito quando cabe) e a largura mínima vem da consulta do container */
+.an-graf{overflow-x:auto;overscroll-behavior-x:contain}
+@container (max-width:640px){.an-graf .col-plot,.an-graf .col-x{min-width:calc(var(--an-n, 1) * 48px)}}
+/* M4 · eixo da curva do Fluxo até 420 px: um mês sim, um não (dois rótulos de mês se sobrepunham) */
+@media (max-width:420px){.curva-x b.alt{display:none}}

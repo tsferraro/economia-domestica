@@ -221,6 +221,11 @@ function orcAtualizar(foco){
 
 const CCOR = {passagem:PAL8[0], hospedagem:PAL8[1], alimentacao:PAL8[2], transporte:PAL8[3], passeios:PAL8[4], outros:PAL8[5]};   // v8: a mesma cor por componente em todas as roscas e colunas, pela paleta de 10 (aplicarPaleta troca no escuro)
 aplicarPaleta(true);
+/* ===================== 10 · FUTURO (esboço) ===================== */
+
+/* ===================== 11 · PEDIR AJUSTE (desenho só): caixa de texto, áudio e Enviar — em Ajustes ▸ e num botão discreto e fixo ===================== */
+const ICO_MIC = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg>';
+
 /* ===================== onda 11 (06/11 noite, ENXUGAMENTO.md) + conserto pós-crítica (07/11): as 9 telas além de Painel e Simulação, no padrão do DESIGN.md v10 =====================
    Régua curta (R1–R12): a tela começa pela resposta · título = nome · chip do período · ⓘ · nenhuma instrução de clique · disclaimer de mockup só no rodapé ·
    paleta antiga sai (rampa tonal do bloco; rosca maior → menor) · todo número com período e base · método mora no ⓘ · lista em 3 colunas no lugar de tabela larga ·
@@ -239,10 +244,24 @@ function lista3(rows, o){
 }
 const nPl = (n, um, muitos) => n + ' ' + (n === 1 ? um : (muitos || um + 's'));
 /* pedido pelo «Pedir ajuste» já montado (J2): o único caminho do app para mudar o livro, o plano ou um saldo — nada aqui finge gravar */
-const paLink = () => '';
+const paLink = (data, desc, valor, conta, ctx) => '<button class="pa-l" type="button" data-act="pa-de" data-txt="' + esc('O lançamento «' + desc + '» de ' + data + ', ' + valor + (conta ? ', na conta ' + conta : '') + (ctx ? ', está em ' + ctx : '') + '; deveria ir para ') + '">está errado?</button>';
+const paPedido = (rotulo, txt, cls) => '<button class="' + (cls || 'btn link peq') + '" type="button" data-act="pa-de" data-txt="' + esc(txt) + '">' + rotulo + '</button>';
 /* nome de conta como a família fala (a crítica: «XP-cartao», «BoursoBank-joint» crus) */
 const contaNome = c => { const r = (D.rotina && D.rotina.contas || []).find(x => x.conta === c); return r ? r.rotulo : String(c || '').replace(/-joint$/, '').replace(/-cartao$/, ' cartão').replace(/-conta$/, ' conta').replace(/etherfi/i, 'ether.fi'); };
 
 const FX_SALDO_KEY = 'casa.fluxo.saldo';
-function fabRender(){ const el = $('#fab'); if (el) el.innerHTML = ''; }
+/* ===================== 11 · PEDIR AJUSTE (J1–J2): só o botão do topo com o pop-up; exemplos como placeholder rotativo; pré-preenchido a partir de um lançamento ===================== */
+const EXEMPLOS_PA = ['Ex.: o carro de 01/05 foi na Córsega, não em viagens diversas.', 'Ex.: separa a Nova York do verão: ela é uma viagem diversa.', 'Ex.: o Pix da minha mãe é reembolso da reserva dos meus pais, não gasto.', 'Ex.: o aluguel de 29/09 veio € 171 mais caro: confirma com a locadora e marca como reajuste.'];
+function pedirAjusteForm(ctx){
+  const ph = EXEMPLOS_PA[(S.paN || 0) % EXEMPLOS_PA.length];
+  return '<div class="pedir"><label class="campo" for="pa-' + ctx + '">O que quer ajustar no livro?' + pop('O pedido é gravado na planilha, com o seu nome e a hora. Com a API ligada, o app devolve na hora uma <b>proposta</b> (que campo muda, de quê para quê) para você ver; nada muda no livro sozinho: o ajuste entra quando o Tobia abrir uma sessão. A proposta nunca traz número que não estava no seu pedido. O áudio ainda não está no app.', 'como funciona', 'peq') + '<textarea id="pa-' + ctx + '" rows="3" maxlength="2000" placeholder="' + esc(ph) + '">' + esc(S.paTxt || '') + '</textarea></label>' +
+    '<div class="linha-acoes"><button class="btn peq" type="button" disabled aria-disabled="true" title="o áudio ainda não está no app: escreva o pedido">' + ICO_MIC + 'Áudio · em breve</button><button class="btn prim peq" type="button" data-act="pa-enviar">Enviar</button></div></div>';
+}
+function fabRender(){
+  const el = $('#fab'); if (!el) return;
+  const casa = document.querySelector('.topo .topo-e:last-child'); if (casa && el.parentNode !== casa && casa.insertBefore) casa.insertBefore(el, $('#tema') || null);
+  el.innerHTML = (S.fab ? '<div class="fab-pop" role="dialog" aria-label="Pedir ajuste"><div class="orc-cab"><h3>Pedir ajuste</h3><button class="btn link peq" type="button" data-act="fab">fechar</button></div>' + paCorpo('fab') + '</div>' : '') +
+    '<button class="fab-b" type="button" data-act="fab" aria-expanded="' + S.fab + '" aria-label="Pedir ajuste ao Claude">' + icone('ajuste') + '<span>Pedir ajuste</span></button>';
+  el.innerHTML = mascaraHtml(el.innerHTML);
+}
 

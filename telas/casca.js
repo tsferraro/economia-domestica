@@ -2,8 +2,8 @@
    mude a lista TROCAS do gerador e rode de novo. Parte «casca». */
 "use strict";
 /* ===================== roteador, casca e eventos (v5: menu agrupado · Painel · Fluxo de caixa) ===================== */
-const VIEWS = {painel:viewPainel, orcamento:viewOrcamento, livro:() => ECON.verLivro(), rotina:() => ECON.verRotina(), mais:viewMais};
-const ALIAS = {mes:'painel', simulacao:'orcamento'};   // onda 11 (M1): «Pedir ajuste» não é tela; #ajuste abre o pop-up do botão do topo
+const VIEWS = {painel:viewPainel, orcamento:viewOrcamento, fluxo:() => ECON.verAnalise('fluxo'), viagens:() => ECON.verAnalise('viagens'), anos:() => ECON.verAnalise('anos'), livro:() => ECON.verLivro(), rotina:() => ECON.verRotina(), mais:viewMais};
+const ALIAS = {mes:'painel', simulacao:'orcamento', pendencias:'fluxo', ajuste:'painel', 'casa-ferias':'viagens'};   // onda 11 (M1): «Pedir ajuste» não é tela; #ajuste abre o pop-up do botão do topo
 function rota(){ const h = (location.hash || '#painel').slice(1).split('/'), id = ALIAS[h[0]] || h[0]; return VIEWS[id] ? id : 'painel'; }
 const grupoDe = id => (TELAS.find(t => t.id === id) || {}).g || null;
 function nav(id){
@@ -128,7 +128,7 @@ document.addEventListener('click', e => {
   else if (a === 'dre-versao'){ const g = b.closest ? b.closest('[data-s]') : null, sc = g && g.dataset ? g.dataset.s : 'pn'; S.dre[sc] = v; if (sc === 'orc') orcRegioes(); else rerender(b); }
   else if (a === 'fab'){ S.fab = !S.fab; if (S.fab) S.paN = (S.paN || 0) + 1; else S.paTxt = ''; fabRender(); const el = document.querySelector(S.fab ? '#pa-fab' : '.fab-b'); if (el && el.focus) el.focus(); }
   else if (a === 'pa-mic'){ toast('Gravar um áudio: só desenho neste mockup. No app real o áudio vira texto no campo e você confirma antes de enviar.'); }
-  else if (a === 'pa-enviar'){ const w = b.closest ? b.closest('.pedir') : null, ta = w ? w.querySelector('textarea') : null; if (ta && !ta.value.trim()){ toast('Escreva ou grave o que quer ajustar.'); ta.focus(); return; } toast('No app real isto manda o pedido ao Claude, que ajusta o livro e avisa aqui quando terminar.'); S.paTxt = ''; if (ta) ta.value = ''; }
+  else if (a === 'pa-enviar'){ const w = b.closest ? b.closest('.pedir') : null, ta = w ? w.querySelector('textarea') : null; if (ta && !ta.value.trim()){ toast('Escreva o que quer ajustar.'); ta.focus(); return; } if (ta) ECON.pedirEnviar(ta.value, rota()); }
   else if (a === 'pn-grupo'){ S.pn.grupo = v && S.pn.grupo !== v ? v : null; Object.keys(S.exp).forEach(x => { if (x.indexOf('pn2|') === 0) delete S.exp[x]; }); delete S.expAll.pn2; rerender(b); }
   else if (a === 'fx-cf'){ S.cfCard = S.cfCard === v ? null : v; rerender(b); }
   else if (a === 'mes-sel'){ S.mesSel = S.mesSel === v ? MES_PAD : v; S.pn.grupo = null; rerender(b); }
@@ -148,7 +148,7 @@ document.addEventListener('click', e => {
   else if (a === 'orc-desfazer'){ S.orc.ultimo = {ed:S.orc.ed, meta:S.orc.meta, taxa:S.orc.taxa, taxaRaw:S.orc.taxaRaw, vgEd:S.vgEd, plan:Object.assign({}, S.plan)}; const nDesf = ECON.orcadoDesfazer(Object.keys(S.orc.ed)); S.orc.ed = {}; S.orc.meta = ''; S.orc.taxa = null; S.orc.taxaRaw = null; S.vgEd = {}; S.plan.guardadoEm = null; apagarOrcLocal(); aplicarEd(); regioes(); toastAcao(nDesf ? 'Edições desfeitas: ' + (nDesf === 1 ? '1 linha volta' : nDesf + ' linhas voltam') + ' ao valor da última rodada, e a volta também é gravada.' : 'Edições desfeitas. Nada tinha sido gravado, então nada mudou na planilha.', 'Voltar', 'orc-voltar'); }   // conserto P2-16: dá para voltar por 10 s
   else if (a === 'orc-voltar'){ const u = S.orc.ultimo; if (u){ S.orc.ed = u.ed; S.orc.meta = u.meta; S.orc.taxa = u.taxa; S.orc.taxaRaw = u.taxaRaw; S.vgEd = u.vgEd; Object.assign(S.plan, u.plan); S.orc.ultimo = null; gravarOrcLocal(); aplicarEd(); regioes(); toast('Seus números voltaram e estão guardados de novo.'); } }
   else if (a === 'orc-salvar'){ baixarOrc(); }
-  else if (a === 'pl-guardar'){ S.plan.guardadoEm = new Date().toISOString().slice(0, 10); gravarOrcLocal(); render(true); toast('Proposta do verão guardada neste navegador e incluída em «Salvar meus números».'); }
+  else if (a === 'pl-guardar'){ const pr = S.plan.proposta || {}; if (S.plan.total == null) S.plan.total = pr.total == null ? null : pr.total; if (S.plan.dias == null) S.plan.dias = pr.dias || null; if (S.plan.pes == null) S.plan.pes = pr.pes || null; if (S.plan.total == null){ toast('Escreva o total do verão antes de guardar a proposta.'); return; } S.plan.guardadoEm = new Date().toISOString().slice(0, 10); gravarOrcLocal(); render(true); toast('Proposta do verão guardada enquanto esta página estiver aberta e incluída em «Baixar meus números».'); }
   else if (a === 'pl-lock'){ const c = b.dataset.c, ed = S.vgEd.v27 = S.vgEd.v27 || {}; if (ed[c] != null){ delete ed[c]; delete ed[c + '_raw']; } else { const inp = document.querySelector('[data-vg="v27"][data-c="' + c + '"]'), x = inp ? parseNum(inp.value) : null; if (x != null){ ed[c] = x; ed[c + '_raw'] = inp.value; } } render(true); const el = document.querySelector('[data-act="pl-lock"][data-c="' + c + '"]'); if (el && el.focus) el.focus(); }   // cadeado por linha (print 12)
   else if (a === 'vg-ed-limpar'){ delete S.vgEd[b.dataset.k]; if (emOrc()) orcRegioes(); else render(true); }
   else if (a === 'aviso-grava') toast(b.dataset.msg || AVISO_GRAVA);
@@ -170,7 +170,7 @@ document.addEventListener('click', e => {
   else if (a === 'an-filtro'){ S.an.filtro = v; rerender(b); }
   else if (a === 'rt-soltar'){ S.det['rt-bourso'] = true; render(true); const dz = $('#dz'); if (dz && dz.scrollIntoView){ dz.scrollIntoView({block:'center'}); dz.focus(); } }
   else if (a === 'vg-mano'){ S.vg.mAno = v; rerender(b); }   // onda 11 (V6): no celular, um ano da matriz por vez
-  else if (a === 'pa-de'){ S.fab = true; S.paN = (S.paN || 0) + 1; S.paTxt = OCULTO ? mascaraNum(b.dataset.txt || '') : (b.dataset.txt || ''); fabRender(); const ta = $('#pa-fab'); if (ta){ ta.focus(); try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (err) {} } }   // onda 11 (J2): «está errado?» abre o pedido já preenchido
+  else if (a === 'pa-de'){ S.fab = true; S.paN = (S.paN || 0) + 1; S.paTxt = OCULTO ? mascaraNum(b.dataset.txt || '') : (b.dataset.txt || ''); paNovo(rota()); fabRender(); const ta = $('#pa-fab'); if (ta){ ta.focus(); try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (err) {} } }   // onda 11 (J2): «está errado?» abre o pedido já preenchido
   else if (a === 'pl-edit'){ S.pl.edit = b.dataset.id; S.pl.cria = null; render(true); const i = $('#pl-ed-nome'); if (i){ i.focus(); i.select(); } }   // onda 11 (L3): o lápis abre a edição de uma linha por vez
   else if (a === 'pl-cancel'){ const id = S.pl.edit; S.pl.edit = null; render(true); focoSem(document.querySelector('[data-act="pl-edit"][data-id="' + String(id || '').replace(/"/g, '\\"') + '"]')); }
   else if (a === 'pl-salvar'){ const id = b.dataset.id, i = $('#pl-ed-nome'), g = $('#pl-ed-g'), nome = (i && i.value || '').trim(); if (!nome){ toast('Escreva o nome do item.'); if (i) i.focus(); return; } S.pl.ren[id] = nome; if (g && g.value) S.pl.mov[id] = g.value; S.pl.edit = null; render(true); toast(AVISO_GRAVA + ': o item muda no plano. Neste mockup só muda nesta página.'); focoSem(document.querySelector('[data-act="pl-edit"][data-id="' + String(id).replace(/"/g, '\\"') + '"]')); }

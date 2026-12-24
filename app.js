@@ -103,7 +103,7 @@
   var api = configurado ? Api.criarCliente({ url: API_URL, fetch: window.fetch.bind(window), token: function () { return tokenAtual; }, renovar: renovar }) : null;
   var fila = Fila.criar({
     enviar: function (item) { return api.chamar(item.tipo, item.envio); },
-    aoMudar: function () { atualizarFaixas(); agendarDecorar(); },
+    aoMudar: function () { atualizarFaixas(); agendarDecorar(); pedidoMudou(); clsMudou(); },
     aoRecusar: aoRecusar,
     aoGravar: aoGravar,
   });
@@ -163,7 +163,7 @@
       }
       ECON.D = D;
       prepararOrcado(alt.orcado || []);
-      return carregarScripts(['telas/base.js', 'telas/painel.js', 'telas/simulacao.js', 'telas/casca.js']).then(function () {
+      return carregarScripts(['telas/base.js', 'telas/painel.js', 'telas/simulacao.js', 'telas/pedir.js', 'telas/casca.js']).then(function () {
         if (!window.__casa) { erroDeLeitura(false); return; }
         depoisDasTelas();
       });
@@ -256,6 +256,8 @@
 
   function aoGravar(resposta, item) {
     if (item.tipo === 'gravarClassificacao') { livroGravado(resposta, item); return; }
+    if (item.tipo === 'gravarPedido') { pedidoGravado(resposta, item); return; }
+    if (item.tipo === 'classificarFila') { clsGravou(resposta, item); return; }
     if (item.tipo !== 'gravarOrcado') return;
     var id = POR_TOKEN[item.client_token]; delete POR_TOKEN[item.client_token];
     if (!id) return;
@@ -269,6 +271,8 @@
 
   function aoRecusar(item) {
     if (item.tipo === 'gravarClassificacao') { livroRecusado(item); return; }
+    if (item.tipo === 'gravarPedido') { pedidoRecusado(item); return; }
+    if (item.tipo === 'classificarFila') { clsRecusou(item); return; }
     if (item.tipo !== 'gravarOrcado') { var c0 = casa(); if (c0) c0.toast(Orcado.recusa(item.motivo, item.resposta).texto); return; }
     var id = POR_TOKEN[item.client_token] || Orcado.idDoNo(item.envio && item.envio.linha_orcamento_id);
     if (!id) return;
@@ -572,6 +576,189 @@
       function (e) { if (window.console) console.warn('rotina', e && e.message); rotina.estado = 'erro'; if (rotaAtual() === 'rotina') casa().render(false); });
   }
 
+
+  // ---------------------------------------------------------------- Pedir ajuste (C5; CONTRATO «Pedir ajuste», gravarPedido)
+  // O gesto vai pela fila (sem rede, o texto espera no aparelho e sai sozinho); o estado do pop-up vive em S.pa, na memória da página
+  // (telas/pedir.js desenha). A confirmação da proposta ainda não tem operação no servidor: a tela só mostra a proposta.
+  var LIMITE_PEDIDO = 2000;
+  ECON.pedirEnviar = function (texto, origem) {
+    var c = casa(); if (!c) return null;
+    var S = c.S, t = String(texto == null ? '' : texto).trim();
+    if (!t) { c.toast('Escreva o que quer ajustar.'); return null; }
+    if (t.length > LIMITE_PEDIDO) { c.toast('O texto passou de 2.000 caracteres: encurte e envie de novo.'); return null; }
+    var pa = S.pa || {}, org = (pa.n === S.paN && pa.origem) || origem || '';
+    var envio = { pedido_ajuste_texto: t };
+    if (org) envio.pedido_origem = String(org).slice(0, 100);
+    var item = fila.enfileirar('gravarPedido', envio);
+    S.pa = { estado: 'enviando', txt: t, origem: org, token: item.client_token, n: S.paN };
+    S.paTxt = '';
+    c.render(true);
+    return item.client_token;
+  };
+  function pedidoGravado(resposta, item) {
+    var c = casa(); if (!c) return;
+    var pa = c.S.pa, r = window.paResultado ? window.paResultado(resposta) : { estado: 'ok', mensagem: resposta.mensagem || '' };
+    if (pa && pa.token === item.client_token) { c.S.pa = Object.assign({}, pa, r); c.render(true); }
+    if (!c.S.fab || !pa || pa.token !== item.client_token) c.toast(r.estado === 'proposta' ? 'Pedido anotado, com uma proposta: abra «Pedir ajuste» para ver.' : (r.mensagem || 'Pedido anotado.'));
+  }
+  function pedidoRecusado(item) {
+    var c = casa(); if (!c) return;
+    var pa = c.S.pa, resp = item.resposta || {};
+    if (pa && pa.token === item.client_token) {
+      c.S.pa = { estado: 'recusado', motivo: item.motivo, detalhe: resp.detalhe, motivoTxt: window.paRecusaTxt ? window.paRecusaTxt(item.motivo, resp) : '', origem: pa.origem, n: c.S.paN };
+      c.S.paTxt = pa.txt || ''; c.S.fab = true;
+      fila.descartar(item.client_token);   // o texto voltou ao campo, com o porquê: não fica também na lista de recusadas
+      c.render(true);
+    } else c.toast('Um pedido de ajuste não entrou. Toque em «Ver», na faixa do topo.');
+  }
+  var paUltimo = '';
+  function pedidoMudou() {   // sem rede: «enviando» vira «aguardando a rede» quando a 1ª tentativa falha (o pop-up lê a fila)
+    var c = casa(); if (!c || !c.S.pa || c.S.pa.estado !== 'enviando' || !c.S.fab) return;
+    var it = fila.itens().filter(function (i) { return i.client_token === c.S.pa.token; })[0], k = it ? it.estado + ':' + (it.tentativas || 0) : '';
+    if (k !== paUltimo) { paUltimo = k; setTimeout(function () { var cc = casa(); if (cc) cc.render(true); }, 0); }
+  }
+
+  // ---------------------------------------------------------------- fila «a classificar» da Rotina (C5; CONTRATO, classificarFila)
+  // A escolha de cada linha e o resultado vivem só aqui, na memória da página (RNF10: nada de linha do extrato no aparelho);
+  // o envio é UM classificarFila por lote de até 200 linhas, só com lote_importacao + linha_n + a escolha (o servidor recusa campo a mais).
+  var cls = { esc: {}, env: {}, res: {}, feitas: {}, lote: {} };
+  ECON.cls = cls;
+  function clsChave(f) { return String(f.lote_importacao) + '|' + Number(f.linha_n); }
+  function clsFila() { var R = ECON.D && ECON.D.rotina; return R && Array.isArray(R.fila_a_classificar) ? R.fila_a_classificar : []; }
+  function clsNoPlano(c, i) {   // só par categoria → item do plano publicado (o que o servidor valida); palpite fora dele não vale como escolha
+    var R = ECON.D && ECON.D.rotina, P = R && Array.isArray(R.plano_classificar) ? R.plano_classificar : [];
+    return P.some(function (p) { return p.categoria === c && (p.itens || []).indexOf(i) >= 0; });
+  }
+  function clsEscolha(f) {
+    var e = cls.esc[clsChave(f)];
+    if (e) return e;
+    return f.palpite_categoria && f.palpite_item && clsNoPlano(f.palpite_categoria, f.palpite_item) ? { categoria: f.palpite_categoria, item: f.palpite_item, palpite: true } : null;
+  }
+  function clsPronta(e) { return !!(e && (e.dup || (e.categoria && e.item && clsNoPlano(e.categoria, e.item)))); }
+  function clsAberta(f) { var k = clsChave(f); return !f.classificada && !cls.feitas[k] && !(cls.res[k] && cls.res[k].estado === 'enviando'); }
+  ECON.clsChave = clsChave; ECON.clsEscolha = clsEscolha;
+  // crítica C5, M2: sem rede, a linha do lote diz «aguardando a rede» (como o Pedir ajuste), não «enviando» para sempre: o lote está na fila do
+  // aparelho, pendente depois de uma tentativa que falhou
+  function clsItemDe(k) { for (var tk in cls.lote) if (cls.lote[tk].indexOf(k) >= 0) return fila.itens().filter(function (i) { return i.client_token === tk; })[0] || null; return null; }
+  ECON.clsSemRede = function (k) { var it = clsItemDe(k); return !!(it && it.estado === 'pendente' && (it.tentativas || 0) > 0); };
+  var clsUltimo = '';
+  function clsMudou() {   // a fila mudou: se um lote passou de «enviando» a «sem rede» (ou voltou), a Rotina se redesenha
+    if (!cls) return;   // a fila pode avisar antes de esta parte da casca rodar
+    var k = fila.itens().filter(function (i) { return cls.lote[i.client_token]; }).map(function (i) { return i.client_token + ':' + i.estado + ':' + (i.tentativas || 0); }).join(',');
+    if (k !== clsUltimo) { clsUltimo = k; setTimeout(clsRedesenhar, 0); }
+  }
+  ECON.clsProntas = function () { return clsFila().filter(function (f) { return clsAberta(f) && clsPronta(clsEscolha(f)); }).length; };
+  ECON.clsEscolher = function (i, campo, valor) {
+    var f = clsFila()[i]; if (!f || !clsAberta(f)) return;
+    var k = clsChave(f), e = Object.assign({}, clsEscolha(f) || {}); delete e.palpite;
+    if (campo === 'cat') { e.categoria = valor || ''; e.item = ''; }
+    else if (campo === 'item') e.item = valor || '';
+    else if (campo === 'dup') e.dup = !!valor;
+    cls.esc[k] = e;
+    if (cls.res[k] && cls.res[k].estado === 'recusada') delete cls.res[k];   // escolha nova: a recusa velha sai da linha
+  };
+  ECON.clsEnviar = function () {
+    var c = casa(); if (!c) return 0;
+    if (c.oculto()) { c.toast('Com os valores escondidos o envio fica travado: mostre os valores para conferir as linhas.'); return 0; }
+    var linhas = clsFila().filter(function (f) { return clsAberta(f) && clsPronta(clsEscolha(f)); });
+    if (!linhas.length) { c.toast('Escolha a categoria e o item (ou «é duplicata») de pelo menos uma linha.'); return 0; }
+    for (var a = 0; a < linhas.length; a += 200) {
+      var parte = linhas.slice(a, a + 200), chaves = [];
+      var itens = parte.map(function (f) {
+        var e = clsEscolha(f), k = clsChave(f); chaves.push(k); cls.env[k] = e; cls.res[k] = { estado: 'enviando' };
+        var base = { lote_importacao: String(f.lote_importacao), linha_n: Number(f.linha_n) };
+        if (e.dup) base.duplicata = true; else { base.categoria = e.categoria; base.item = e.item; }
+        return base;
+      });
+      var it = fila.enfileirar('classificarFila', { itens: itens });
+      cls.lote[it.client_token] = chaves;
+    }
+    c.render(true);
+    return linhas.length;
+  };
+  var CLS_MOTIVO = {
+    linha_inexistente: 'a linha não está mais na planilha de importados',
+    linha_ja_tratada: 'a linha já saiu da fila: alguém ou a rotina já a tratou',
+    campo_nao_editavel: 'esta linha não aceita classificação por aqui',
+    pedido_invalido: 'o envio saiu num formato que o servidor não aceita',
+    leitura_de_volta_diferente: 'a planilha não confirmou o que foi escrito: envie de novo',
+    historico_falhou: 'o histórico não registrou a mudança: envie de novo',
+  };
+  function clsMotivo(r) {
+    if (r.motivo === 'valor_invalido' && r.detalhe === 'repetida_no_lote') return 'a mesma linha saiu duas vezes no envio';
+    if (r.motivo === 'valor_invalido' && (r.campo === 'categoria' || r.campo === 'item')) return (r.campo === 'categoria' ? 'a categoria' : 'o item') + ' não está no plano de contas vigente';
+    if (r.motivo === 'valor_invalido') return 'o servidor não aceitou a escolha como veio';
+    return CLS_MOTIVO[r.motivo] || 'o servidor recusou esta linha';
+  }
+  function clsRedesenhar() { var c = casa(); if (c && rotaAtual() === 'rotina') c.render(true); }
+  function clsGravou(resposta, item) {
+    var chaves = cls.lote[item.client_token] || [], visto = {}, ok = 0, dup = 0, nao = 0; delete cls.lote[item.client_token];
+    (resposta.resultados || []).forEach(function (r) {
+      var k = String(r.lote_importacao) + '|' + Number(r.linha_n); visto[k] = true;
+      if (r.ok) { cls.feitas[k] = cls.env[k] || true; cls.res[k] = { estado: 'gravada' }; if (cls.env[k] && cls.env[k].dup) dup++; else ok++; }
+      else { cls.res[k] = { estado: 'recusada', texto: clsMotivo(r) }; nao++; }
+    });
+    chaves.forEach(function (k) { if (!visto[k]) { cls.res[k] = { estado: 'recusada', texto: 'o servidor não respondeu por esta linha: envie de novo' }; nao++; } });
+    // crítica C5, G1: a duplicata gravada fica FORA do livro (o servidor grava ja_existe): o aviso conta à parte, nunca «entra no livro»
+    var partes = [];
+    if (ok) partes.push(ok === 1 ? '1 classificada entra no livro na próxima rotina' : ok + ' classificadas entram no livro na próxima rotina');
+    if (dup) partes.push(dup === 1 ? '1 duplicata fica fora' : dup + ' duplicatas ficam fora');
+    if (nao) partes.push(nao + (nao === 1 ? ' não entrou: veja o motivo na linha' : ' não entraram: veja o motivo em cada linha'));
+    var c = casa(); if (c) c.toast(partes.join(' · ') + '.');
+    clsRedesenhar();
+  }
+  function clsRecusou(item) {
+    var chaves = cls.lote[item.client_token]; if (!chaves) return;
+    delete cls.lote[item.client_token];
+    var txt = item.motivo === 'valor_invalido' ? 'o servidor não aceitou o envio como veio' : (CLS_MOTIVO[item.motivo] || Orcado.recusa(item.motivo, item.resposta).texto);
+    chaves.forEach(function (k) { cls.res[k] = { estado: 'recusada', texto: txt }; });
+    fila.descartar(item.client_token);   // o porquê está em cada linha, que continua com a escolha para enviar de novo
+    var c = casa(); if (c) c.toast(chaves.length === 1 ? 'A classificação não entrou: veja o motivo na linha.' : 'As classificações não entraram: veja o motivo nas linhas.');
+    clsRedesenhar();
+  }
+
+  // ---------------------------------------------------------------- Fluxo, Viagens e Anos (C6a; carregam quando a pessoa abre)
+  // o código de topo destas telas lê o dado (telas/viagens.js, anos.js, fluxo.js, derivados do mockup); por isso só carrega depois de o dado chegar.
+  // Viagens traz também a Casa × férias (publicada como «casa_ferias»): sem ela, a seção mostra «Sem esta análise nesta rodada.» e o resto da tela segue.
+  var ANALISES = {
+    viagens: { nome: 'Viagens', telas: ['viagens'], opcionais: ['casa_ferias'], vazio: 'Sem dados de viagens nesta rodada.' },
+    anos: { nome: 'Anos', telas: ['anos'], opcionais: [], vazio: 'Sem esta análise nesta rodada.' },
+    fluxo: { nome: 'o Fluxo de caixa', telas: ['fluxo'], opcionais: [], vazio: 'Sem previsão de caixa nesta rodada.' },
+  };
+  var analise = { viagens: { estado: 'nada' }, anos: { estado: 'nada' }, fluxo: { estado: 'nada' } };
+  ECON.verAnalise = function (id) {
+    var A = ANALISES[id], st = analise[id];
+    if (!A) return '';
+    if (st.estado === 'pronto') return window[{ viagens: 'viewViagens', anos: 'viewAnos', fluxo: 'viewFluxo' }[id]]();
+    if (st.estado === 'erro') {
+      return '<div class="econ-estado" role="alert"><h2>' + (st.semDado ? A.vazio : 'Não consegui ler ' + A.nome + ' agora.') + '</h2><p>' +
+        (st.semDado ? 'O servidor não publicou este dado na rodada de agora; nada é mostrado pela metade.' : 'Pode ser a rede ou o servidor; nada é mostrado pela metade.') +
+        '</p><p><button class="btn prim" type="button" data-econ="tentar-analise" data-tela="' + id + '">Tentar de novo</button></p></div>';
+    }
+    if (st.estado === 'nada') carregarAnalise(id);
+    return ESQUELETO;
+  };
+  function carregarAnalise(id) {
+    var A = ANALISES[id], st = analise[id];
+    st.estado = 'carregando'; st.semDado = false;
+    var todas = A.telas.concat(A.opcionais);
+    Promise.all(todas.map(function (t) { return lerTela(t); })).then(function (rs) {
+      var porTela = {};
+      rs.forEach(function (r, i) {
+        var t = todas[i], opcional = A.opcionais.indexOf(t) >= 0;
+        if (!r.ok || r.rodada_id !== rodadaLida) {
+          if (opcional) return;   // a parte opcional que não veio: a tela mostra o estado dela, sem número pela metade
+          var e = new Error(r.motivo || 'rodada trocou'); e.semDado = r.motivo === 'tela_sem_dado'; throw e;
+        }
+        porTela[t] = r.dado;
+      });
+      Leitura.remontar(porTela, ECON.D);
+      if (Leitura.faltando(ECON.D, A.telas).length) { var e2 = new Error(id + ' incompleta'); e2.semDado = true; throw e2; }
+      return carregarScripts(['telas/analises.js', 'telas/estudos.js', 'telas/' + id + '.js']);
+    }).then(function () { st.estado = 'pronto'; if (rotaAtual() === id) casa().render(false); },
+      function (e) { if (window.console) console.warn(id, e && e.message); st.estado = 'erro'; st.semDado = !!(e && e.semDado); if (rotaAtual() === id) casa().render(false); });
+  }
+
   // ---------------------------------------------------------------- eventos da casca
   function depoisDasTelas() {
     obs = new MutationObserver(agendarDecorar);
@@ -596,6 +783,7 @@
     if (a === 'tentar') { aberto = false; abrir(); }
     else if (a === 'tentar-livro') { livro.estado = 'nada'; if (c) c.render(false); }
     else if (a === 'tentar-rotina') { rotina.estado = 'nada'; if (c) c.render(false); }
+    else if (a === 'tentar-analise' && analise[b.dataset.tela]) { analise[b.dataset.tela].estado = 'nada'; if (c) c.render(false); }
     else if (a === 'recusa') resolverRecusa(b.dataset.id, b.dataset.acao);
     else if (a === 'entrar') { try { google.accounts.id.prompt(); } catch (e) { /* sem GIS */ } }
     else if (a === 'ver-recusadas') verRecusadas();
@@ -609,8 +797,19 @@
     else if (a === 'sair') sair();
     else if (a === 'migrar') migrarAbrir();
     else if (a === 'migrar-gravar') migrarGravar();
+    else if (a === 'pa-novo' && c) { c.S.pa = { estado: 'vazio', n: c.S.paN }; c.S.paTxt = ''; c.render(true); var ta = document.querySelector('#pa-fab'); if (ta && ta.focus) ta.focus(); }
+    else if (a === 'cls-enviar') ECON.clsEnviar();
   });
-  document.addEventListener('change', function (ev) { if (ev.target && ev.target.id === 'econ-arquivo') migrarLer(ev.target.files && ev.target.files[0]); });
+  document.addEventListener('change', function (ev) {
+    var t = ev.target; if (!t) return;
+    if (t.id === 'econ-arquivo') { migrarLer(t.files && t.files[0]); return; }
+    var d = t.dataset && t.dataset.econCls;
+    if (d) {   // a escolha de uma linha da fila: categoria · item · «é duplicata»; o foco volta ao mesmo campo depois de redesenhar
+      ECON.clsEscolher(Number(t.dataset.i), d, d === 'dup' ? !!t.checked : t.value);
+      clsRedesenhar();
+      var de = document.querySelector('[data-econ-cls="' + (d === 'cat' ? 'item' : d) + '"][data-i="' + Number(t.dataset.i) + '"]'); if (de && de.focus) de.focus();
+    }
+  });
   window.addEventListener('online', atualizarFaixas);
   window.addEventListener('offline', atualizarFaixas);
 
