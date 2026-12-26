@@ -4,7 +4,7 @@ Página estática (sem número, sem segredo) para o teste de 30 minutos que deci
 
 | Arquivo | O que é |
 |---|---|
-| `index.html` | a página: login Google, as provas da porta e a fila de gestos |
+| `porta.html` | a página de teste da porta: login Google, as provas e a fila de gestos (o link raiz, `index.html`, abre o app em `app.html`) |
 | `config.js` | os dois valores a preencher: `CLIENT_ID` e `API_URL` (marcadores `PREENCHER_*`) |
 | `api.js` · `fila.js` | cliente do servidor (renova o token e reenvia) e fila de gestos (a única coisa guardada no aparelho) |
 | `manifest.webmanifest` · `icone-*.png` · `apple-touch-icon.png` | «adicionar à tela de início» com o nome «Economia Doméstica» (`node tools/gerar_icones.js` refaz os ícones) |
