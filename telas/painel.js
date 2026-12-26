@@ -112,7 +112,7 @@ const lanc7 = ids => (ids || []).map(id => LANC7[id]).filter(Boolean);
 /* legenda da rosca do menu com 4 colunas (bolinha · nome · valor · %) */
 const legRosca = (segs, tot, negs) => '<ul class="rosca-leg l4" role="group" aria-label="Partes do bloco">' + segs.map(s => '<li><i style="background:' + s.cor + '"></i><span>' + esc(s.nome) + '</span><b>' + money(s.v, 'EUR') + '</b><span class="muted">' + fmt(s.v / tot * 100, 0) + NB + '%</span></li>').join('') +
   (negs || []).map(a_ => '<li><i style="background:#A8A29E"></i><span>' + esc(a_.nome) + ' (reembolso acima do gasto)</span><b>' + money(a_.v, 'EUR') + '</b><span class="muted">fora da rosca</span></li>').join('') + '</ul>' +
-  ((negs || []).length ? '<p class="apoio">Fatia não pode ser negativa: ' + negs.map(a_ => esc(a_.nome)).join(', ') + ' recebeu de reembolso mais do que gastou no período (fato do extrato). O centro e a soma da legenda contam esse valor; a rosca desenha só as partes positivas.</p>' : '');
+  ((negs || []).length ? '<p class="apoio">Reembolso acima do gasto (fato do extrato): conta no centro e na soma, fora do desenho da rosca.</p>' : '');   // 26/12, diagramação: o menu tem 188 px; o texto longo (192 letras) espremia. O nome já está na linha da legenda acima
 const CLS7 = nd => !nd || nd.estado == null || nd.estado === 'sem_orcado' || nd.desvio == null ? 'neu' : nd.estado === 'no_plano' ? 'azul' : nd.bom === false ? 'verm' : nd.bom === true ? 'verde' : 'neu';
 const PAL7 = {acima:'acima', abaixo:'abaixo', no_plano:'no orçado', sobrou:'sobrou', faltou:'faltou'};   // v10 (menor): um termo só — «no orçado», não «no plano»
 const semOrc7 = nd => !nd || nd.desvio == null || !nd.estado || nd.estado === 'sem_orcado';

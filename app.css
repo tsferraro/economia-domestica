@@ -426,6 +426,7 @@ button.hb-b:focus-visible{outline:2px solid var(--marca);outline-offset:-2px}
 @container (max-width:700px){.la-chip{display:none}.la-v{display:none}.la-c.sel .la-v{display:block}.la .ano-l{display:none}.la .ano-c{display:inline}}
 /* ---------- Pendências em colunas ---------- */
 .pend-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;align-items:start}
+.pend-cols.empilha{grid-template-columns:minmax(0,1fr)}   /* 26/12, diagramação: no Fluxo, «A pagar» (por mês) fica muito mais alto que «A receber»; lado a lado deixava ~2.000 px vazios embaixo de «A receber». Os dois empilham, na largura toda */
 .pcol{background:var(--sup);border:1px solid var(--borda);border-radius:var(--r);box-shadow:var(--sombra);min-width:0}
 .pcol-h{display:grid;gap:4px;padding:16px 18px 12px;border-bottom:1.5px solid var(--borda-forte)}
 .pcol-h h3{display:flex;justify-content:space-between;gap:10px;align-items:center}
