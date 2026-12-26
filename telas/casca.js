@@ -23,7 +23,7 @@ function viewMais(){
 }
 function render(manterScroll){
   const id = rota(), y = window.scrollY;
-  $('#main').innerHTML = mascaraHtml(trocaPlanHtml(VIEWS[id]()));
+  $('#main').innerHTML = ECON.comFrases(id, mascaraHtml(trocaPlanHtml(VIEWS[id]())));
   $('#main').classList.toggle('largo', id === 'livro');   // onda 12: o Livro-Caixa usa a largura inteira
   nav(id);
   const nome = id === 'mais' ? ((GRUPOS.find(x => x.id === (location.hash.split('/')[1] || 'analises')) || GRUPOS[0]).nome) : (TELAS.find(t => t.id === id) || {nome:'Economia Doméstica'}).nome;

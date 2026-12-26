@@ -183,9 +183,9 @@ function viewRotina(){
     {id:'p', rot:'Próxima cobrança', val:esc(rtMesPt(M.prox.mes)), vars:'--c:var(--borda-forte);--ct:var(--txt-1);--cs:var(--sup)', lin:'<span>a partir de ' + dataBr(M.prox.a_partir_de) + ' · prazo dia 5</span>'}
   ], 'nada', null, '', 'fxb') + '</div>';
   const linhas = M.linhas.map(l => {
-    const k = 'rt-c-' + l.conta, on = !!S.det[k];
+    const k = 'rt-c-' + l.conta, on = !!S.det[k];   // C6b: o id «conta-<conta>» da linha é a âncora do aviso de extrato no sino (avisos.py)
     const status = l.falta ? pil('ambar', 'extrato ' + rtFaltaTxt(l.status_falta), l.importa ? 'trava o fechamento de ' + M.mf : 'não pesa no fechamento') : (l.semUso ? pil('neu', 'sem uso') : pil('neu', 'em dia · ' + nPl(l.n_linhas || 0, 'linha')));
-    return '<div class="conta-row rt' + (l.diverge ? ' rt-diverge' : '') + '"><span class="cr-n"><b>' + esc(l.rotulo) + '</b>' + pil('neu peq', esc(l.moeda)) + '</span><span class="cr-c">' + rtComoChega(l) + '</span>' +
+    return '<div class="conta-row rt' + (l.diverge ? ' rt-diverge' : '') + '" id="conta-' + esc(l.conta) + '"><span class="cr-n"><b>' + esc(l.rotulo) + '</b>' + pil('neu peq', esc(l.moeda)) + '</span><span class="cr-c">' + rtComoChega(l) + '</span>' +
       '<span class="cr-t">' + status + ' <button class="btn link peq" type="button" data-act="det" data-k="' + esc(k) + '" aria-expanded="' + on + '">' + (on ? 'menos' : (l.falta ? 'o que falta' : 'detalhe')) + '</button></span>' +
       '<span class="cr-s">' + rtSaldo(l, M.mf) + '</span>' + rtTira(l.tira) + (on ? rtDetalhe(l, M) : '') + '</div>';
   }).join('');

@@ -239,7 +239,7 @@ function lista3(rows, o){
   const th = o.th ? '<thead><tr><th>' + o.th[0] + '</th><th>' + o.th[1] + '</th><th class="num">' + o.th[2] + '</th></tr></thead>' : '';
   const tr = r => r.grupo != null ? '<tr class="l3-g"><td colspan="3"><span>' + r.grupo + '</span>' + (r.gsub ? '<span class="muted">' + r.gsub + '</span>' : '') + '</td></tr>' :
     r.raw != null ? '<tr class="l3-x"><td colspan="3">' + r.raw + '</td></tr>' :
-    '<tr' + (r.cls ? ' class="' + r.cls + '"' : '') + (r.act ? ' data-act="' + r.act + '" data-id="' + esc(r.id) + '" role="button" tabindex="0" aria-pressed="' + !!r.ativo + '"' : '') + '><td>' + (r.q || '') + '</td><td>' + (r.t || '') + (r.sub ? '<span class="sub">' + r.sub + '</span>' : '') + '</td><td class="num">' + (r.v || '') + (r.vsub ? '<span class="sub">' + r.vsub + '</span>' : '') + (r.acao ? '<span class="sub l3-a">' + r.acao + '</span>' : '') + '</td></tr>';
+    '<tr' + (r.anc ? ' id="' + esc(r.anc) + '"' : '') + (r.cls ? ' class="' + r.cls + '"' : '') + (r.act ? ' data-act="' + r.act + '" data-id="' + esc(r.id) + '" role="button" tabindex="0" aria-pressed="' + !!r.ativo + '"' : '') + '><td>' + (r.q || '') + '</td><td>' + (r.t || '') + (r.sub ? '<span class="sub">' + r.sub + '</span>' : '') + '</td><td class="num">' + (r.v || '') + (r.vsub ? '<span class="sub">' + r.vsub + '</span>' : '') + (r.acao ? '<span class="sub l3-a">' + r.acao + '</span>' : '') + '</td></tr>';
   return '<div class="rolavel"><table class="mini l5 l3' + (o.cls ? ' ' + o.cls : '') + '">' + th + '<tbody>' + rows.map(tr).join('') + '</tbody></table></div>' + (o.rodape ? '<p class="apoio" style="padding:4px 2px">' + o.rodape + '</p>' : '');
 }
 const nPl = (n, um, muitos) => n + ' ' + (n === 1 ? um : (muitos || um + 's'));

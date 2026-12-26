@@ -32,9 +32,12 @@
     fluxo: ['v9.fluxo.fluxo_previsto', 'v9.fluxo.fluxo_caixa', 'v9.fluxo.caixa', 'v9.fluxo.contas_sem_saldo_inicial', 'receitas.reembolsos.mandu', 'vencimentos'],
   };
   // vêm se o motor publicar; a tela funciona sem eles (sem «rodada», o rodapé mostra a hora em que o dado foi gerado)
-  var OPCIONAIS = { comum: ['rodada'], painel: [], livro: [], rotina: ['v4.avisos_extrato', 'rotina.fila_a_classificar', 'rotina.n_a_classificar', 'rotina.plano_classificar'], viagens: [], casa_ferias: [], anos: [], fluxo: [] };   // Rotina: o motor publica as folhas do aviso (CONTRATO, Publicado:rotina); a tela funciona sem ele; a fila «a classificar» e o plano dela (C5, CONTRATO «Rotina») idem: sem eles, a seção não aparece
+  // C6b: o sino (avisos, avisos_total em «comum») e as três frases de cada tela («leitura_frases», uma lista por tela; a Simulação lê a tela «simulacao»
+  //      só por elas) vêm se o motor publicar; sem eles, o sino não aparece (não afirma «nenhum» sem o motor ter contado) e a tela fica como é, sem cartão vazio (CONTRATO, RETORNO-c6b-motor)
+  var OPCIONAIS = { comum: ['rodada', 'avisos', 'avisos_total'], painel: [], simulacao: ['leitura_frases'], livro: ['leitura_frases'], rotina: ['v4.avisos_extrato', 'rotina.fila_a_classificar', 'rotina.n_a_classificar', 'rotina.plano_classificar', 'leitura_frases'],
+    viagens: ['leitura_frases'], casa_ferias: [], anos: ['leitura_frases'], fluxo: ['leitura_frases'] };   // Rotina: o motor publica as folhas do aviso (CONTRATO, Publicado:rotina); a tela funciona sem ele; a fila «a classificar» e o plano dela (C5, CONTRATO «Rotina») idem: sem eles, a seção não aparece
   // que telas do árbitro cada tela do app pede (o Livro-Caixa é o mais pesado e só vem quando a pessoa o abre)
-  var TELAS_DO_APP = { painel: ['comum', 'painel'], orcamento: ['comum', 'painel'], livro: ['comum', 'painel', 'livro'], rotina: ['comum', 'painel', 'rotina'],
+  var TELAS_DO_APP = { painel: ['comum', 'painel'], orcamento: ['comum', 'painel', 'simulacao'], livro: ['comum', 'painel', 'livro'], rotina: ['comum', 'painel', 'rotina'],
     viagens: ['comum', 'painel', 'viagens', 'casa_ferias'], anos: ['comum', 'painel', 'anos'], fluxo: ['comum', 'painel', 'fluxo'] };   // casa_ferias é opcional em Viagens (a seção mostra o estado dela)
 
   function ehObjeto(o) { return o !== null && typeof o === 'object' && !Array.isArray(o); }

@@ -144,7 +144,8 @@
         erroDeLeitura(false); return null;
       }
       emailConferido = q.email; mostrarConta();
-      return Promise.all([lerTela('comum'), lerTela('painel'), api.chamar('lerAlteracoes', {})]);
+      // C6b: a tela «simulacao» só traz as três frases da Simulação; sem ela (rodada de antes, ou erro), a Simulação fica como era
+      return Promise.all([lerTela('comum'), lerTela('painel'), api.chamar('lerAlteracoes', {}), lerTela('simulacao').then(null, function () { return null; })]);
     }).then(function (rs) {
       if (!rs) return;
       var comum = rs[0], painel = rs[1], alt = rs[2];
@@ -155,6 +156,10 @@
       }
       if (comum.rodada_id !== painel.rodada_id) { erroDeLeitura(false); return; }   // a rodada trocou no meio: «Tentar de novo» lê tudo de uma rodada só
       rodadaLida = painel.rodada_id;
+      ECON.FRASES = {};
+      var sim = rs[3];
+      if (sim && sim.ok === true && sim.rodada_id === rodadaLida) guardarFrases('simulacao', sim.dado);
+      guardarFrases('painel', painel.dado);   // o Painel não tem frases (G157): se vier, não entra na árvore
       var D = Leitura.remontar({ comum: comum.dado, painel: painel.dado });
       var falta = Leitura.faltando(D, ['comum', 'painel']);
       if (falta.length) {
@@ -163,7 +168,7 @@
       }
       ECON.D = D;
       prepararOrcado(alt.orcado || []);
-      return carregarScripts(['telas/base.js', 'telas/painel.js', 'telas/simulacao.js', 'telas/pedir.js', 'telas/casca.js']).then(function () {
+      return carregarScripts(['telas/base.js', 'telas/painel.js', 'telas/simulacao.js', 'telas/pedir.js', 'telas/casca.js', 'telas/busca.js', 'telas/frases.js', 'telas/sino.js']).then(function () {
         if (!window.__casa) { erroDeLeitura(false); return; }
         depoisDasTelas();
       });
@@ -403,10 +408,39 @@
       // 4 · Livro-Caixa: enquanto o livro publicado não traz o id de cada linha, a edição fica desligada, e a tela diz
       var cab = rotaAtual() === 'livro' && ECON.livroPronto() && !ECON.livroEdita() ? document.querySelector('#main .cab-tela') : null;
       if (cab && !document.querySelector('#main .econ-so-leitura')) cab.insertAdjacentHTML('afterend', '<p class="econ-so-leitura">Só leitura por enquanto: para editar uma célula, o livro publicado precisa trazer o id de cada lançamento.</p>');
+      // 5 · C6b: as âncoras que as frases e o sino citam ganham id; o aviso escolhido no sino leva ao trecho quando a tela chega; o sino segue o «Esconder valores»
+      if (window.Frases) { window.Frases.marcar(el('main')); aplicarPendente(); }
+      if (sino) sino.atualizar();
+      if (window.BuscaTopo && window.BuscaTopo.ajustarTopo) window.BuscaTopo.ajustarTopo();   // crítica r1, G1: o título da barra nunca some por causa da busca e do sino
     } finally {
       if (obs) obs.observe(document.querySelector('.app'), { childList: true, subtree: true });
     }
   }
+  // ---------------------------------------------------------------- C6b: as três frases de cada tela e o sino
+  // as frases chegam com a tela delas e ficam à parte: «leitura_frases» de telas diferentes não pode cair na mesma folha da árvore (remontar troca lista por lista)
+  function guardarFrases(tela, dado) {
+    if (!dado || !Object.prototype.hasOwnProperty.call(dado, 'leitura_frases')) return;
+    if (tela !== 'painel') ECON.FRASES[tela] = dado.leitura_frases;
+    delete dado.leitura_frases;
+  }
+  function formatadores() {
+    var c = casa();
+    return { oculto: !!(c && c.oculto()), money: window.money, fmt: window.fmt, pil: window.pil, dataBr: typeof dataBr === 'function' ? dataBr : function (x) { return x; }, mesPt: typeof mesPt === 'function' ? mesPt : function (x) { return x; } };
+  }
+  ECON.comFrases = function (rota, html) { return window.Frases ? window.Frases.comCartao(html, window.Frases.cartao(ECON.FRASES, rota, formatadores())) : html; };
+  function ctxIr() { var c = casa(); return { S: c.S, render: c.render, pnIr: window.pnIr, rolarBloco: window.rolarBloco, rota: rotaAtual, doc: document }; }
+  var pendente = null, sino = null;
+  function aplicarPendente() {
+    if (!pendente || !casa()) return;
+    if (Date.now() > pendente.ate || rotaAtual() !== pendente.rota) { if (Date.now() > pendente.ate) pendente = null; return; }
+    var p = pendente; pendente = null;
+    if (!window.Frases.ir(p.ancora, ctxIr())) pendente = p;   // a tela ainda está carregando: tenta de novo no próximo desenho
+  }
+  // o gesto do aviso: vai à tela; a âncora é aplicada quando a tela estiver desenhada (as telas sob demanda chegam depois)
+  ECON.irPara = function (rota, ancora) {
+    pendente = { rota: rota, ancora: ancora, ate: Date.now() + 20000 };
+    if (rotaAtual() === rota) aplicarPendente(); else location.hash = '#' + rota;
+  };
   function rotaAtual() { var r = (location.hash || '#painel').slice(1).split('/')[0]; return r === 'simulacao' ? 'orcamento' : (r === 'mes' ? 'painel' : r); }
 
   function dataHora(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(iso || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] + ' ' + m[4] + ':' + m[5] : String(iso || ''); }
@@ -538,10 +572,11 @@
     livro.estado = 'carregando';
     lerTela('livro').then(function (r) {
       if (!r.ok || r.rodada_id !== rodadaLida) throw new Error(r.motivo || 'rodada trocou');
+      guardarFrases('livro', r.dado);
       Leitura.remontar({ livro: r.dado }, ECON.D);
       if (Leitura.faltando(ECON.D, ['livro']).length) throw new Error('livro incompleto');
       return carregarScripts(['telas/livro.js']);
-    }).then(function () { livro.estado = 'pronto'; if (rotaAtual() === 'livro') casa().render(false); },
+    }).then(function () { livro.estado = 'pronto'; if (window.BuscaTopo) window.BuscaTopo.aplicar(); if (rotaAtual() === 'livro') casa().render(false); },   // C6b: a busca do topo feita antes de o livro chegar entra agora
       function (e) { if (window.console) console.warn('livro', e && e.message); livro.estado = 'erro'; if (rotaAtual() === 'livro') casa().render(false); });
   }
   ECON.livroGravou = function (i, coluna, valor) {
@@ -569,6 +604,7 @@
     rotina.estado = 'carregando';
     lerTela('rotina').then(function (r) {
       if (!r.ok || r.rodada_id !== rodadaLida) throw new Error(r.motivo || 'rodada trocou');
+      guardarFrases('rotina', r.dado);
       Leitura.remontar({ rotina: r.dado }, ECON.D);
       if (Leitura.faltando(ECON.D, ['rotina']).length) throw new Error('rotina incompleta');
       return carregarScripts(['telas/rotina.js']);
@@ -750,6 +786,7 @@
           if (opcional) return;   // a parte opcional que não veio: a tela mostra o estado dela, sem número pela metade
           var e = new Error(r.motivo || 'rodada trocou'); e.semDado = r.motivo === 'tela_sem_dado'; throw e;
         }
+        guardarFrases(t, r.dado);
         porTela[t] = r.dado;
       });
       Leitura.remontar(porTela, ECON.D);
@@ -763,6 +800,10 @@
   function depoisDasTelas() {
     obs = new MutationObserver(agendarDecorar);
     decorar(); atualizarFaixas();
+    if (window.BuscaTopo) window.BuscaTopo.ligar();   // C6b: o campo de busca do topo (estudo 18) só aparece com as telas prontas
+    if (window.BuscaTopo && window.BuscaTopo.ajustarTopo) { window.BuscaTopo.ajustarTopo(); window.addEventListener('resize', function () { window.BuscaTopo.ajustarTopo(); }); }
+    if (window.Sino) sino = window.Sino.ligar({ doc: document, dados: function () { return ECON.D; }, formatadores: formatadores,
+      oculto: function () { var c = casa(); return !!(c && c.oculto()); }, irPara: ECON.irPara });   // C6b: o sino de avisos (estudo 17)
     fila.iniciar(window, document);
     // o orçado digitado grava quando a pessoa sai do campo (ou aperta Enter): uma gravação por valor, não por tecla
     document.addEventListener('change', function (ev) {
@@ -799,6 +840,7 @@
     else if (a === 'migrar-gravar') migrarGravar();
     else if (a === 'pa-novo' && c) { c.S.pa = { estado: 'vazio', n: c.S.paN }; c.S.paTxt = ''; c.render(true); var ta = document.querySelector('#pa-fab'); if (ta && ta.focus) ta.focus(); }
     else if (a === 'cls-enviar') ECON.clsEnviar();
+    else if (a === 'frase' && c && window.Frases) window.Frases.ir(b.dataset.anc, ctxIr());   // C6b: a frase leva ao trecho que a explica, nesta tela
   });
   document.addEventListener('change', function (ev) {
     var t = ev.target; if (!t) return;

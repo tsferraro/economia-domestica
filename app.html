@@ -45,8 +45,15 @@
   <div class="pagina">
     <div class="topo">
       <div class="topo-e"><span class="topo-tit" id="topo-tit">Economia Doméstica</span><span class="chip neutro" id="chip-mes"></span></div>
-      <div class="topo-e"><div class="topo-acoes" id="topo-acoes"></div><span class="carimbo" id="carimbo-topo"></span><button class="btn peq" id="tema" type="button" aria-label="Alternar tema claro e escuro">Tema</button><button class="btn peq econ-conta" id="econ-conta" type="button" data-econ="conta" aria-label="Conta e sair" aria-haspopup="true" hidden></button></div>
+      <div class="econ-busca" id="econ-busca" role="search" hidden>
+        <label class="econ-busca-campo"><svg class="econ-busca-lupa" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.3-4.3"/></svg>
+        <input type="search" id="econ-busca-in" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="texto, valor, conta ou mês" aria-label="buscar texto, valor, conta ou mês em todo o Livro-Caixa">
+        <kbd class="econ-busca-kbd" id="econ-busca-kbd" aria-hidden="true"></kbd></label>
+        <button class="btn peq econ-busca-fecha" id="econ-busca-fecha" type="button" aria-label="Fechar a busca"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <div class="topo-e"><button class="btn peq econ-busca-abre" id="econ-busca-abre" type="button" aria-label="Buscar no Livro-Caixa" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.3-4.3"/></svg><kbd id="econ-busca-kbd2" aria-hidden="true"></kbd></button><div class="topo-acoes" id="topo-acoes"></div><span class="carimbo" id="carimbo-topo"></span><button class="btn peq econ-sino" id="econ-sino" type="button" aria-label="Avisos" title="Avisos" aria-haspopup="dialog" aria-expanded="false" aria-controls="econ-sino-pop" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span class="econ-sino-n" id="econ-sino-n" aria-hidden="true" hidden></span></button><button class="btn peq" id="tema" type="button" aria-label="Alternar tema claro e escuro">Tema</button><button class="btn peq econ-conta" id="econ-conta" type="button" data-econ="conta" aria-label="Conta e sair" aria-haspopup="true" hidden></button></div>
     </div>
+    <div class="econ-sino-pop" id="econ-sino-pop" role="dialog" aria-label="Avisos" hidden></div>
     <div class="econ-conta-pop" id="econ-conta-pop" hidden>
       <span class="apoio">Conta conferida pelo servidor</span><b id="econ-conta-email"></b>
       <button class="btn peq" type="button" data-econ="sair">Sair e apagar deste aparelho</button>

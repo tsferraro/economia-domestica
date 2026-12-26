@@ -64,14 +64,14 @@ function lvPassa(c, f, v){
   return true;
 }
 function lvCalc(){
-  const sig = JSON.stringify([S.lv.q, S.lv.f, S.lv.sort, S.lv.extra.length, S.lv.edSeq, S.lv.cols]);
+  const sig = JSON.stringify([S.lv.q, !!S.lv.qTodas, OCULTO, S.lv.f, S.lv.sort, S.lv.extra.length, S.lv.edSeq, S.lv.cols]);
   if (S.lv.calc && S.lv.sig === sig) return S.lv.calc;
-  const q = lvNorm(S.lv.q).trim(), cols = lvColsVis(), N = lvN(), idx = [], fs = Object.keys(S.lv.f).filter(c => lvFAtivo(S.lv.f[c]) && lvCI[c] != null).map(c => [c, S.lv.f[c]]);
+  const q = lvNorm(S.lv.q).trim(), cols = S.lv.qTodas ? BuscaTopo.colunas(LV.cols, lvMeta) : lvColsVis(), qt = S.lv.qTodas && q ? BuscaTopo.interpretar(S.lv.q, OCULTO) : null, N = lvN(), idx = [], fs = Object.keys(S.lv.f).filter(c => lvFAtivo(S.lv.f[c]) && lvCI[c] != null).map(c => [c, S.lv.f[c]]);
   let ent = 0, sai = 0; const nat = {};
   for (let i = 0; i < N; i++){
     let ok = true;
     for (let k = 0; k < fs.length && ok; k++) ok = lvPassa(fs[k][0], fs[k][1], lvVal(i, fs[k][0]));
-    if (ok && q){ ok = false; for (let k = 0; k < cols.length && !ok; k++){ const v = lvVal(i, cols[k]); if (v != null && v !== '' && lvNorm(cols[k] === 'CONTA' ? contaNome(v) + ' ' + v : lvMeta(cols[k]).t === 'num' ? fmt(v, 2) + ' ' + v : v).indexOf(q) > -1) ok = true; } }
+    if (ok && q){ ok = false; for (let k = 0; k < cols.length && !ok; k++){ const v = lvVal(i, cols[k]); if (v != null && v !== '' && lvNorm(cols[k] === 'CONTA' ? contaNome(v) + ' ' + v : lvMeta(cols[k]).t === 'num' ? (OCULTO ? '' : fmt(v, 2) + ' ' + v) : v).indexOf(q) > -1) ok = true; } if (!ok && qt) ok = BuscaTopo.casa(qt, c => lvVal(i, c)); }
     if (!ok) continue;
     idx.push(i);
     const e = lvVal(i, 'VALOR_EUR'); if (typeof e === 'number'){ if (e > 0) ent += e; else sai -= e; }
@@ -166,7 +166,7 @@ function lvTabela(){
 }
 function lvChips(){
   const L = [], rot = c => lvMeta(c).n, x = (c, k) => '<button type="button" data-act="lv-f-limpar" data-v="' + esc(c) + '"' + (k ? ' data-k="' + k + '"' : '') + ' aria-label="tirar este filtro">×</button>';
-  if (S.lv.q.trim()) L.push('<span class="pil">busca: «' + esc(S.lv.q.trim()) + '»' + x('__q') + '</span>');
+  if (S.lv.q.trim()) L.push('<span class="pil">' + (S.lv.qTodas ? 'busca em todo o livro' : 'busca') + ': «' + esc(S.lv.q.trim()) + '»' + x('__q') + '</span>');
   Object.keys(S.lv.f).forEach(c => { const f = S.lv.f[c]; if (!lvFAtivo(f) || lvCI[c] == null) return;
     if (f.vals && f.vals.length){ const vs = f.vals.map(v => c === 'CONTA' ? contaNome(v) : v === '' ? '(vazio)' : v); L.push('<span class="pil">' + esc(rot(c)) + ': ' + esc(vs.slice(0, 3).join(', ')) + (vs.length > 3 ? ' +' + (vs.length - 3) : '') + x(c) + '</span>'); }
     if (f.de || f.ate) L.push('<span class="pil">' + esc(rot(c)) + ': ' + (f.de ? 'de ' + esc(dataBr(f.de)) : '') + (f.ate ? ' até ' + esc(dataBr(f.ate)) : '') + x(c, 'per') + '</span>');
@@ -191,7 +191,7 @@ function viewLivro(){
   lvInit();
   const cols = lvColsVis(), nEd = lvNEd(), nCols = LV.cols.length;
   let h = cabTela('Livro-Caixa', nPl(lvN(), 'lançamento') + ' · ' + LV.de.slice(0, 4) + '–' + LV.ate.slice(0, 4), lvPopTela(), 'todas as linhas do livro único, inclusive as agregadas por mês');
-  h += '<div class="lv-top"><label class="lv-busca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.3-4.3"/></svg><input type="search" data-lv="q" value="' + esc(S.lv.q) + '" placeholder="buscar nas colunas à vista" aria-label="buscar nas colunas à vista"></label>' +
+  h += '<div class="lv-top"><label class="lv-busca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.3-4.3"/></svg><input type="search" data-lv="q" value="' + esc(S.lv.q) + '" placeholder="' + (OCULTO ? 'buscar texto, conta ou mês nas colunas à vista' : 'buscar nas colunas à vista') + '" aria-label="' + (OCULTO ? 'buscar texto, conta ou mês nas colunas à vista' : 'buscar nas colunas à vista') + '"></label>' +
     '<button class="btn peq" type="button" data-act="pop" data-pop="lv-cols" aria-expanded="false">Colunas · <span id="lv-cols-n">' + cols.length + ' de ' + nCols + '</span></button><div class="pop lv-pop lv-pop-cols" id="lv-cols" popover role="dialog" aria-label="colunas à vista">' + lvColsPop() + '</div>' +
     '<button class="btn peq' + (S.lv.imp.on ? ' prim' : '') + '" type="button" data-act="lv-imp" aria-expanded="' + S.lv.imp.on + '"' + (OCULTO ? ' disabled title="com os valores escondidos, a importação fica indisponível"' : '') + '>' + '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5"/><path d="M5 20h14"/></svg>' + '<span>Absorver extrato ou fatura</span></button>' +
     (lvCel() ? '<button class="btn peq" type="button" data-act="pop" data-pop="lv-mob" aria-expanded="false">' + ICO_FUNIL_BTN + '<span>Filtrar · ordenar</span></button><div class="pop lv-pop" id="lv-mob" popover role="dialog" aria-label="filtrar e ordenar">' + lvMobPop() + '</div>' : '') +
