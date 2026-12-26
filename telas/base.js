@@ -92,7 +92,8 @@ const TELAS = [
   {id:'rotina', nome:'Rotina', ico:'rotina', g:'ajustes'}
 ];
 const GRUPOS = [{id:'analises', nome:'Análises', ico:'analises'}, {id:'ajustes', nome:'Ajustes', ico:'ajustes'}];   // menu: botões principais + «Análises ▸» e «Ajustes ▸» (contrato da v5)
-const PRINCIPAIS = ['painel', 'orcamento', 'fluxo', 'livro'];
+const PRINCIPAIS = ['painel', 'orcamento', 'livro'];   // barra do celular: 3 telas + os 2 grupos = 5 abas (D28, 26/12: com letra de 16 px, 6 rótulos não cabem)
+const GRUPO_CEL = {fluxo:'analises'};   // D28: no celular o Fluxo de caixa mora em «Análises» (com Viagens e Anos); no menu do computador segue principal
 const icone = id => '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + ICO[id] + '</svg>';
 const SETA = '<svg class="seta" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3l5 5-5 5"/></svg>';
 

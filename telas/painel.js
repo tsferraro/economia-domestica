@@ -20,7 +20,7 @@ function chip(m, cur, o){
 /* lançamentos da v5: [data do pagamento, conta, descrição, valor nativo, moeda, valor no nó, observação (competência), id, zera] + «a entrar» */
 function lancTable5(list, cur, aed){
   list = list || []; aed = aed || [];
-  if (!list.length && !aed.length) return '<p class="muted" style="padding:6px 2px;font-size:.9375rem">Nenhum lançamento no livro para este item no período.</p>';
+  if (!list.length && !aed.length) return '<p class="muted" style="padding:6px 2px;font-size:1rem">Nenhum lançamento no livro para este item no período.</p>';
   const semCod = s => String(s || '').replace(/\(?\bD\d{2,3}\b\)?\s*/g, '').replace(/\s*\(corte \d+\)/g, '').replace(/^\s*[·:]\s*/, '').trim();   // P2-1: nenhum código de decisão na tela
   /* v10 (item 8): uma coluna «descrição»; conta e observação viram texto secundário, só quando existem */
   const rows = list.map(l => { const obs = (l[8] ? '<span class="pil neu peq" title="cobrança e estorno se anulam">zera</span>' : '') + (l[6] && semCod(l[6]) ? '<span class="pil neu peq" title="conta no mês a que se refere, não no mês do pagamento">' + esc(semCod(l[6])) + '</span>' : ''), sub = (l[1] ? esc(l[1]) : '') + (l[1] && obs ? ' ' : '') + obs;
@@ -34,8 +34,8 @@ function roscaSimples(segs, o){
   if (!ss.length) return '<p class="nd">' + esc(o.vazio || 'N/D') + '</p>';
   let a = -Math.PI / 2, h = '';
   ss.forEach((s, i) => { const g = s.v / tot * Math.PI * 2; h += '<path d="' + arco(110, 110, 76, a + 0.012, a + g - 0.012) + '" fill="none" stroke="' + s.cor + '" stroke-width="30"' + (o.act ? ' role="button" tabindex="0" data-act="' + o.act + '" data-v="' + esc(s.id != null ? s.id : i) + '" style="cursor:pointer"' : '') + (o.sel != null && o.sel !== s.id ? ' opacity=".35"' : '') + '><title>' + esc(s.nome) + ': ' + esc(money(s.v, cur, {d:0})) + ' (' + fmt(s.v / tot * 100, 0) + ' %)' + (o.act ? ' — toque para aprofundar' : '') + '</title></path>'; a += g; });
-  const y0 = o.sub2 ? 101 : 107;   // v10: 3ª linha do centro («jan–out/2026»)
-  return '<svg class="ro-sv" width="220" height="220" viewBox="0 0 220 220" role="' + (o.act ? 'group' : 'img') + '" aria-label="' + esc(o.aria || 'Distribuição') + '">' + h + '<text x="110" y="' + y0 + '" text-anchor="middle" class="r-c">' + esc(o.centro || kfmt(tot, cur)) + '</text><text x="110" y="' + (y0 + 19) + '" text-anchor="middle" class="r-s">' + esc(o.sub || '') + '</text>' + (o.sub2 ? '<text x="110" y="' + (y0 + 35) + '" text-anchor="middle" class="r-s2">' + esc(o.sub2) + '</text>' : '') + '</svg>';
+  const y0 = o.sub2 ? 97 : 107;   // v10: 3ª linha do centro («jan–out/2026»); 26/12: as 3 linhas a 16 px, 19 entre elas
+  return '<svg class="ro-sv" width="220" height="220" viewBox="0 0 220 220" role="' + (o.act ? 'group' : 'img') + '" aria-label="' + esc(o.aria || 'Distribuição') + '">' + h + '<text x="110" y="' + y0 + '" text-anchor="middle" class="r-c">' + esc(o.centro || kfmt(tot, cur)) + '</text><text x="110" y="' + (y0 + 19) + '" text-anchor="middle" class="r-s">' + esc(o.sub || '') + '</text>' + (o.sub2 ? '<text x="110" y="' + (y0 + 38) + '" text-anchor="middle" class="r-s2">' + esc(o.sub2) + '</text>' : '') + '</svg>';
 }
 const HEN2 = B2V.grupos.find(g => g.henner) || {};
 const NOTAS_PN = {
@@ -195,7 +195,7 @@ function ajustarBarras(root){
 /* ---------- v8: lançamentos das Entradas (`linhas`: o salário igual numa linha só «N× de ~€ X», o que difere em linha própria com o motivo) e parcelas agrupadas (`lancamentos_agrupados`: nome · N parcelas · total da compra · o que caiu no período) ---------- */
 function lancEntradas(linhas, cur, o){
   linhas = linhas || []; cur = cur || 'EUR'; o = o || {}; const ctx = o.ctx || '';
-  if (!linhas.length) return '<p class="muted" style="padding:6px 2px;font-size:.9375rem">Nenhum lançamento no livro para este item no período.</p>';
+  if (!linhas.length) return '<p class="muted" style="padding:6px 2px;font-size:1rem">Nenhum lançamento no livro para este item no período.</p>';
   const nat = l => l.moeda && l.moeda !== cur && l.valor_nativo != null ? '<span class="sub">' + money(l.valor_nativo, l.moeda, {d:2}) + '</span>' : '';
   const curto = m => { const x = String(m || '').match(/([+\-−]\s?\d+\s?%)/); return x ? x[1].replace(/\s/g, '').replace('-', '−').replace('%', ' %') + ' vs típico' : m; };   // a pílula é curta (sinal tipográfico, P2-4); o motivo inteiro fica no title
   /* conserto · P1-5: em ordem de data (a linha agrupada entra pela 1ª data dela); conta e descrição iguais à linha anterior sobem para um subtítulo e a linha fica em data · valor · observação (~44 px) */
@@ -214,7 +214,7 @@ function lancEntradas(linhas, cur, o){
 }
 function lancTable8(agr, cur, o){
   agr = agr || []; cur = cur || 'EUR'; o = o || {}; const ctx = o.ctx || '';
-  if (!agr.length) return '<p class="muted" style="padding:6px 2px;font-size:.9375rem">Nenhum lançamento no livro para este item no período.</p>';
+  if (!agr.length) return '<p class="muted" style="padding:6px 2px;font-size:1rem">Nenhum lançamento no livro para este item no período.</p>';
   const nat = (v, moeda) => moeda && moeda !== cur && v != null ? '<span class="sub">' + money(v, moeda, {d:2}) + '</span>' : '';
   const faixa = ps => ps.length ? (ps.length === 1 ? 'parcela ' + ps[0] : 'parcelas ' + ps[0] + '–' + ps[ps.length - 1]) : '';
   /* v10 (item 8): data · descrição (conta e observação como texto secundário, só quando existem) · valor */
@@ -543,7 +543,7 @@ function roscaMenu7(scope, n, BO, pm){
     segs = fatiasRampa(partes.map(g => ({id:g.id, nome:g.nome, v:Math.max(0, eurDe(g.planejado || 0, g.moeda || 'EUR'))})), COR[n]); centro = kfmt(sum(segs.map(s => s.v)), 'EUR'); sub = 'orçado ' + (b.tipo === 'mes' ? '/mês' : b.periodo); }
   else if (c){ segs = fatiasRampa((c.fatias || []).filter(f => !f.negativo).map(f => ({id:f.id, nome:f.nome, v:Math.max(0, f.valor || 0)})), COR[n]); centro = kfmt(c.centro || sum(segs.map(s => s.v)), c.moeda || 'EUR'); sub = c.periodo; }
   segs = segs.filter(s => s.v > 0.5); const tot = sum(segs.map(s => s.v));
-  if (!segs.length) return '<p class="muted" style="font-size:.875rem">Nada ' + (orc ? 'orçado' : 'realizado') + ' aqui.</p>';
+  if (!segs.length) return '<p class="muted" style="font-size:1rem">Nada ' + (orc ? 'orçado' : 'realizado') + ' aqui.</p>';
   return roscaSimples(segs, {centro, sub, sub2, aria:'Composição do bloco ' + n + ', da maior fatia para a menor'}) + legRosca(segs, tot, negs);
 }
 function menu7(scope, BO, pm){
