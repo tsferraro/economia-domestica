@@ -7,6 +7,7 @@
  *   · nada de número no aparelho: o que o mockup guardava em localStorage vive em ECON.mem (memória da página); no aparelho ficam só a
  *     fila de gestos não enviados (fila.js) e as preferências sem número (econ_prefs_v1: esconder valores e colunas do Livro-Caixa);
  *   · cada orçado digitado vira `gravarOrcado` pela fila, com o id, a base e a revisão publicados; a recusa aparece ao lado do campo.
+ *   · a Simulação confirmada vira `gravarSimulacao` pela mesma fila (só o que mudou frente ao gravado); o estado aparece na pílula da tela.
  * Prévia local: só com a página servida de 127.0.0.1 e ?previa=1 (tools/previa.js). Fora disso o parâmetro não faz nada.
  */
 (function () {
@@ -168,8 +169,11 @@
       }
       ECON.D = D;
       prepararOrcado(alt.orcado || []);
+      prepararSim(alt.simulacao || []);
+      prepararVirada(alt);
       return carregarScripts(['telas/base.js', 'telas/painel.js', 'telas/simulacao.js', 'telas/pedir.js', 'telas/casca.js', 'telas/busca.js', 'telas/frases.js', 'telas/sino.js']).then(function () {
         if (!window.__casa) { erroDeLeitura(false); return; }
+        ligarSim();
         depoisDasTelas();
       });
     }).catch(function (e) {
@@ -263,6 +267,7 @@
     if (item.tipo === 'gravarClassificacao') { livroGravado(resposta, item); return; }
     if (item.tipo === 'gravarPedido') { pedidoGravado(resposta, item); return; }
     if (item.tipo === 'classificarFila') { clsGravou(resposta, item); return; }
+    if (item.tipo === 'gravarSimulacao') { simGravou(resposta, item); return; }
     if (item.tipo !== 'gravarOrcado') return;
     var id = POR_TOKEN[item.client_token]; delete POR_TOKEN[item.client_token];
     if (!id) return;
@@ -278,6 +283,7 @@
     if (item.tipo === 'gravarClassificacao') { livroRecusado(item); return; }
     if (item.tipo === 'gravarPedido') { pedidoRecusado(item); return; }
     if (item.tipo === 'classificarFila') { clsRecusou(item); return; }
+    if (item.tipo === 'gravarSimulacao') { simRecusou(item); return; }
     if (item.tipo !== 'gravarOrcado') { var c0 = casa(); if (c0) c0.toast(Orcado.recusa(item.motivo, item.resposta).texto); return; }
     var id = POR_TOKEN[item.client_token] || Orcado.idDoNo(item.envio && item.envio.linha_orcamento_id);
     if (!id) return;
@@ -333,6 +339,213 @@
     });
     agendarDecorar();
     return n;
+  };
+
+  // ---------------------------------------------------------------- virada do ano (CONTRATO, `virada_ano`)
+  // Quando o ano de referência abre, a simulação feita para ele é PROPOSTA como orçado: aqui ela vai para a memória, onde `migrarGuardado`
+  // (telas/painel.js) a acha e mostra o aviso; nada é gravado antes do «Entendi». «Sem orçado do ano» é linha a linha (`lerAlteracoes` e a fila):
+  // o publicado não serve de prova, o `orcado_rev` dele é do ano que o motor exportou (`exportar_orcado.py`), que pode ser o anterior.
+  var VIRADA = null;   // ids que o «Entendi» grava
+
+  function prepararVirada(alt) {
+    VIRADA = null;
+    var t = Orcado.simParaTela(Orcado.simSobreposicao(alt.simulacao || [], ANO).reg), tem = {};
+    (alt.orcado || []).forEach(function (a) { if (Number(a.ano_orcado) === ANO) tem[Orcado.idDoNo(a.linha_orcamento_id)] = true; });
+    fila.itens().forEach(function (it) { if (it.tipo === 'gravarOrcado' && it.envio && it.envio.ano_orcado === ANO) tem[Orcado.idDoNo(it.envio.linha_orcamento_id)] = true; });
+    var ed = {};
+    Object.keys(t.ed).forEach(function (id) { if (!tem[id]) ed[id] = t.ed[id]; });
+    var grava = Object.keys(ed).filter(function (id) { return IDX[id] && Orcado.grava(IDX[id]); });
+    var comOrcado = Object.keys(tem).length > 0;
+    if (comOrcado ? !grava.length : !(Object.keys(ed).length || t.novos.length || Object.keys(t.aj).length)) return;
+    VIRADA = grava;
+    var g = JSON.parse(ECON.mem.getItem('casa.orcado.' + ANO) || 'null');
+    if (!g) { ECON.mem.setItem('casa.simulacao.' + ANO, JSON.stringify({ ano: ANO, ed: ed, novos: t.novos, aj: t.aj })); return; }
+    // parte do ano já tem orçado (alguém digitou antes do «Entendi»): as linhas que faltam entram por cima dele, sem tocar no que há
+    grava.forEach(function (id) { g.ed[id] = ed[id]; });
+    g.promovido_de = 'casa.simulacao.' + ANO;
+    g.pendentes = t.novos.map(function (v) { return { tipo: 'item novo', bloco: v.n, nome: v.nome, valor: v.x, ini: v.ini }; });
+    ECON.mem.setItem('casa.orcado.' + ANO, JSON.stringify(g));
+  }
+
+  // «Entendi»: um `gravarOrcado` por linha promovida, com o número que está no campo e a base da linha. `rev_esperada` 0 = «a linha não tem
+  // orçado neste ano»; se outra pessoa gravou antes, o servidor recusa e nada é sobrescrito.
+  function viradaGravar() {
+    var c = casa(), ids = VIRADA; VIRADA = null;
+    if (!c || !ids) return;
+    ids.forEach(function (id) {
+      var e = c.S.orc.ed[id];
+      if (!e || e.x == null || (id in ULTIMO)) return;                                  // apagado na tela, ou já gravado por um gesto no campo
+      var ped = Orcado.pedido(IDX[id], e.x, ANO, 0); if (!ped) return;
+      var item;
+      try { item = fila.enfileirar('gravarOrcado', ped); }
+      catch (err) { c.toast('O navegador não deixou guardar este gesto (modo privado ou sem espaço): o valor NÃO foi gravado.'); return; }
+      POR_TOKEN[item.client_token] = id; ULTIMO[id] = e.x; ESTADO[id] = { estado: 'pendente' };
+    });
+    refazerTela(); agendarDecorar();
+  }
+
+  // ---------------------------------------------------------------- Simulação gravada (CONTRATO, gravarSimulacao)
+  // SIM.reg = o que a planilha terá quando a fila esvaziar, por linha. Cada gesto confirmado compara a tela com isso e manda só a diferença;
+  // digitar (ainda no campo) não grava. Recusado não reenvia sozinho: fica na tela e na fila até mudar o número ou «Descartar».
+  var SIM = { ano: null, reg: {}, rev: {}, em: '', tokens: {}, recusas: {}, soltos: {}, novos: [] };
+
+  function prepararSim(alteracoes) {
+    var sim = (ECON.D.v9 || {}).simulacao || {};
+    var ano = sim.ano_sim || (ANO ? ANO + 1 : null);
+    var s = Orcado.simSobreposicao(alteracoes, ano);
+    SIM = { ano: ano, reg: s.reg, rev: s.rev, em: s.em, tokens: {}, recusas: {}, soltos: {}, novos: [] };
+    var vig = {}, soltos = [];
+    Object.keys(s.reg).forEach(function (k) { vig[k] = s.reg[k]; });
+    fila.itens().forEach(function (it) {       // o que ainda está na fila aparece por cima: o digitado nunca some da tela
+      var v = it.envio;
+      if (it.tipo !== 'gravarSimulacao' || !v || v.ano_simulado !== ano) return;
+      var k = v.linha_orcamento_id || (v.tipo_registro === 'ajuste' ? v.ajuste_id : ''), d = Orcado.registroSim(v), tk = it.client_token, recusado = it.estado === 'recusado';
+      if (!k) {                                // item acrescentado que o servidor ainda não numerou
+        if (!d) return;
+        var g = { n: d.bloco_id, nome: d.nome_item, x: d.valor_simulado, ini: d.mes_inicio };
+        g[recusado ? 'recusado' : 'token'] = tk;
+        if (recusado) SIM.soltos[tk] = { obj: g, reg: d };
+        SIM.tokens[tk] = { k: null, reg: d, antes: null, revAntes: 0, obj: g };
+        soltos.push(g); return;
+      }
+      vig[k] = d;
+      if (recusado) { SIM.recusas[k] = { reg: d, token: tk }; return; }
+      SIM.tokens[tk] = { k: k, reg: d, antes: SIM.reg[k] || null, revAntes: v.rev_esperada };
+      SIM.reg[k] = d; SIM.rev[k] = v.rev_esperada + 1;
+    });
+    var t = Orcado.simParaTela(vig);
+    SIM.novos = t.novos.concat(soltos);
+    if (Object.keys(t.ed).length || SIM.novos.length || Object.keys(t.aj).length) ECON.mem.setItem('casa.simulacao.' + ano, JSON.stringify({ ano: ano, ed: t.ed, novos: SIM.novos, aj: t.aj }));   // a tela lê daqui ao carregar
+  }
+
+  // a tela recriou os itens acrescentados ao ler (na mesma ordem): cada um reganha a linha da planilha ou o gesto que ainda espera
+  function ligarSim() {
+    var c = casa(); if (!c || !c.S.sim) return;
+    c.S.sim.novos.forEach(function (v, i) {
+      var g = SIM.novos[i]; if (!g) return;
+      ['linha', 'token', 'recusado'].forEach(function (k) { if (g[k]) v[k] = g[k]; });
+      var tk = v.token || v.recusado;
+      if (tk && SIM.tokens[tk]) SIM.tokens[tk].obj = v;
+      if (v.recusado && SIM.soltos[v.recusado]) SIM.soltos[v.recusado].obj = v;
+    });
+  }
+
+  function campoSimEmFoco() { var a = document.activeElement; return a && a.dataset && a.dataset.sim != null ? a.dataset.sim : null; }
+  function chaveDoCampo(id) { return id.indexOf('aj|') === 0 ? id.slice(3) : Orcado.PREFIXO + id; }
+
+  // o número digitado no campo de um item acrescentado é o valor do item (a soma da tela lê o item)
+  function arrumarNovos(S, digitando) {
+    var mudou = false, vivos = {};
+    S.novos.forEach(function (v) {
+      var e = S.ed[v.id]; vivos[v.id] = true;
+      if (!e || v.id === digitando) return;
+      if (typeof e.x === 'number' && isFinite(e.x)) { v.x = e.x; delete S.ed[v.id]; mudou = true; }
+      else if (!String(e.raw || '').trim()) { delete S.ed[v.id]; mudou = true; }
+    });
+    Object.keys(S.ed).forEach(function (id) { if (id.indexOf('novo|') === 0 && !vivos[id]) delete S.ed[id]; });   // item tirado
+    return mudou;
+  }
+
+  function enviarSim(k, d, obj) {
+    var envio = d ? Object.assign({}, d) : { tipo_registro: 'anulacao' };
+    if (k) envio.linha_orcamento_id = k;
+    envio.ano_simulado = SIM.ano; envio.rev_esperada = k ? (SIM.rev[k] || 0) : 0;
+    var item;
+    try { item = fila.enfileirar('gravarSimulacao', envio); }
+    catch (err) { var c = casa(); if (c) c.toast('O navegador não deixou guardar este gesto (modo privado ou sem espaço): o valor NÃO foi gravado.'); return; }
+    SIM.tokens[item.client_token] = { k: k, reg: d, antes: k ? SIM.reg[k] || null : null, revAntes: envio.rev_esperada, obj: obj };
+    if (k) { SIM.reg[k] = d; SIM.rev[k] = envio.rev_esperada + 1; } else obj.token = item.client_token;
+  }
+
+  // `confirmado` = Enter ou a página saindo de vista: vale mesmo com o cursor ainda no campo
+  function sincronizarSim(confirmado) {
+    var c = casa(); if (!c || !c.S.sim || !SIM.ano) return;
+    var S = c.S.sim, foco = confirmado === true ? null : campoSimEmFoco();
+    var mudou = arrumarNovos(S, foco);
+    var pede = Orcado.simDaTela(S, Object.keys(SIM.reg).concat(Object.keys(SIM.recusas)));
+    Object.keys(pede).forEach(function (k) {
+      if (foco !== null && k === chaveDoCampo(foco)) return;      // ainda digitando
+      var d = pede[k], r = SIM.recusas[k];
+      if (r) { if (Orcado.simIgual(d, r.reg)) return; fila.descartar(r.token); delete SIM.recusas[k]; }
+      if (!Orcado.simIgual(d, SIM.reg[k] || null)) enviarSim(k, d, null);
+    });
+    Object.keys(SIM.soltos).forEach(function (tk) {                // item recusado que foi tirado ou mudado: o gesto velho sai da fila
+      var s = SIM.soltos[tk], fora = S.novos.indexOf(s.obj) < 0;
+      if (!fora && (s.obj.id === foco || Orcado.simIgual(Orcado.simItem(s.obj), s.reg))) return;
+      fila.descartar(tk); delete SIM.soltos[tk]; delete s.obj.recusado;
+    });
+    S.novos.forEach(function (v) { if (!v.linha && !v.token && !v.recusado) enviarSim(null, Orcado.simItem(v), v); });
+    if (mudou) {
+      c.regioes();
+      if (foco !== null) { var campo = [].filter.call(document.querySelectorAll('#main input[data-sim]'), function (i) { return i.dataset.sim === foco; })[0]; if (campo && campo.focus) campo.focus(); }
+    }
+    agendarDecorar();
+  }
+
+  function simNaFila(k) { return Object.keys(SIM.tokens).some(function (tk) { return SIM.tokens[tk].k === k; }); }
+
+  function simGravou(resposta, item) {
+    var t = SIM.tokens[item.client_token]; delete SIM.tokens[item.client_token]; delete SIM.soltos[item.client_token];
+    if (resposta.em) SIM.em = resposta.em;
+    if (!t) return;
+    var k = t.k || resposta.linha_orcamento_id;
+    if (!t.k && k) {                                    // o servidor numerou o item acrescentado
+      SIM.reg[k] = t.reg; SIM.rev[k] = resposta.rev;
+      if (t.obj) { t.obj.linha = k; delete t.obj.token; }
+    } else if (k && typeof resposta.rev === 'number' && !simNaFila(k)) SIM.rev[k] = resposta.rev;
+    setTimeout(sincronizarSim, 0);                      // o que mudou enquanto ia (inclusive tirar o item recém-numerado)
+  }
+
+  function simRecusou(item) {
+    var t = SIM.tokens[item.client_token]; delete SIM.tokens[item.client_token];
+    var c = casa(); if (c) c.toast(Orcado.simRecusa(item.motivo, item.resposta, fmtValor));
+    if (!t) return;
+    var k = t.k, at = (item.resposta || {}).atual;
+    if (!k) { if (t.obj) { delete t.obj.token; t.obj.recusado = item.client_token; SIM.soltos[item.client_token] = { obj: t.obj, reg: t.reg }; } return; }
+    var velha = SIM.recusas[k];
+    if (velha && velha.token !== item.client_token) fila.descartar(velha.token);
+    SIM.recusas[k] = { reg: t.reg, token: item.client_token, resposta: item.resposta || {} };
+    if (item.motivo === 'rev_desatualizada' && at) { SIM.rev[k] = Number(at.rev) || 0; SIM.reg[k] = Orcado.registroSim(at); }
+    else { SIM.rev[k] = t.revAntes; SIM.reg[k] = t.antes; }
+  }
+
+  // «Descartar» de um gesto recusado: ele sai da fila e a linha volta ao que está gravado
+  function simDescartar(token) {
+    var c = casa(); fila.descartar(token); if (!c || !c.S.sim) return;
+    var S = c.S.sim, solto = SIM.soltos[token];
+    if (solto) { delete SIM.soltos[token]; S.novos = S.novos.filter(function (v) { return v !== solto.obj; }); }
+    Object.keys(SIM.recusas).forEach(function (k) {
+      if (SIM.recusas[k].token !== token) return;
+      delete SIM.recusas[k];
+      var r = SIM.reg[k] || null, campo = function (id, x) { if (typeof x === 'number') S.ed[id] = { raw: c.fmtCampo(x), x: x, guardado: true }; else delete S.ed[id]; };
+      if (k.indexOf(Orcado.PREFIXO) === 0) campo(k.slice(Orcado.PREFIXO.length), r ? r.valor_simulado : null);
+      else if (k.indexOf('novo-') === 0) {
+        var v = S.novos.filter(function (x) { return x.linha === k; })[0];
+        if (!r) S.novos = S.novos.filter(function (x) { return x !== v; });
+        else {
+          if (!v) { S.seq = (S.seq || 0) + 1; v = { id: 'novo|' + S.seq, linha: k }; S.novos.push(v); }
+          v.n = r.bloco_id; v.nome = r.nome_item; v.x = r.valor_simulado; v.ini = r.mes_inicio;
+        }
+      } else { if (r && !r.ajuste_ligado) S.aj[k] = false; else delete S.aj[k]; campo('aj|' + k, r ? r.valor_simulado : null); }
+    });
+    c.regioes(); agendarDecorar();
+  }
+
+  function diaHora(iso) { var m = /^\d{4}-(\d{2})-(\d{2})T(\d{2}:\d{2})/.exec(String(iso || '')); return m ? m[2] + '/' + m[1] + ' ' + m[3] : ''; }
+  // a pílula «valores seus» da Simulação: diz se está gravado, gravando, por gravar ou recusado. n = valores e itens que a tela conta como seus
+  ECON.simStatus = function (n) {
+    var c = casa(), its = fila.itens().filter(function (i) { return i.tipo === 'gravarSimulacao'; });
+    var rec = its.filter(function (i) { return i.estado === 'recusado'; }).length, pend = its.length - rec, falta = false;
+    if (c && c.S.sim && SIM.ano) {
+      var pede = Orcado.simDaTela(c.S.sim, Object.keys(SIM.reg));
+      falta = Object.keys(pede).some(function (k) { return !Orcado.simIgual(pede[k], SIM.reg[k] || null) && !(SIM.recusas[k] && Orcado.simIgual(pede[k], SIM.recusas[k].reg)); }) ||
+        Object.keys(c.S.sim.ed).some(function (id) { return id.indexOf('novo|') === 0; });   // número ainda no campo de um item acrescentado
+    }
+    if (!n && !rec && !pend && !falta) return null;
+    var base = n ? (n === 1 ? '1 valor seu' : n + ' valores seus') : 'simulação';
+    var estado = rec ? (rec === 1 ? '1 não gravou' : rec + ' não gravaram') : pend ? 'gravando…' : falta || !diaHora(SIM.em) ? 'ainda não gravado' : (n === 1 ? 'gravado em ' : 'gravados em ') + diaHora(SIM.em);
+    return { cls: (rec ? 'ambar' : 'neu') + ' seus sim-st', texto: base + ' · ' + estado,
+      titulo: rec ? 'o servidor recusou: toque em «Ver», no topo da página' : 'cada valor é gravado na planilha, com o seu nome e a hora, quando você sai do campo; fica até você mudar ou recomeçar do orçado' };
   };
 
   // ---------------------------------------------------------------- o que a casca acrescenta ao desenho das telas
@@ -394,6 +607,13 @@
         if (prox && prox.classList && prox.classList.contains('econ-st')) { if (prox.dataset.chave === chave) return; prox.remove(); }
         if (html) w.insertAdjacentHTML('afterend', html);
       });
+      // 1b · a pílula da Simulação acompanha a fila (com os valores escondidos fica como a tela a mascarou)
+      var st = !c.oculto() && document.querySelector('.sim-st');
+      if (st && c.S.sim) {
+        var ss = ECON.simStatus(Object.keys(c.S.sim.ed).length + c.S.sim.novos.length);
+        if (ss) { if (st.textContent !== ss.texto) st.textContent = ss.texto; st.className = 'pil ' + ss.cls; st.title = ss.titulo; }
+        else st.remove();   // nada mais por dizer (ex.: depois de recomeçar): não fica um «gravando…» velho
+      }
       // 2 · atalhos para telas que ainda não estão no ar viram texto
       document.querySelectorAll('#main a[href^="#"]').forEach(function (a) {
         var alvo = a.getAttribute('href').slice(1).split('/')[0];
@@ -483,12 +703,22 @@
   function abrirDialogo(id, html) { var d = el(id); if (!d) return null; d.innerHTML = html; if (d.showModal && !d.open) d.showModal(); else d.setAttribute('open', ''); return d; }
   function fecharDialogo(id) { var d = el(id); if (!d) return; if (d.close && d.open) d.close(); else d.removeAttribute('open'); }
 
+  function simResposta(token) {   // a resposta da recusa vive só na memória da página (nunca no aparelho)
+    var k = Object.keys(SIM.recusas).filter(function (x) { return SIM.recusas[x].token === token; })[0];
+    return (k && SIM.recusas[k].resposta) || {};
+  }
+  function simDizer(v) {
+    var linha = String(v.linha_orcamento_id || ''), no = IDX[Orcado.idDoNo(linha)];
+    var nome = v.nome_item || (no ? no.nome : v.ajuste_id ? 'um ajuste' : 'uma linha');
+    return 'Simulação de ' + nome + ': ' + (v.tipo_registro === 'anulacao' ? 'voltar à referência' : v.ajuste_ligado === false ? 'fora da conta' : v.valor_simulado === undefined ? 'na conta' : fmtValor(v.valor_simulado));
+  }
+
   function verRecusadas() {
     var linhas = fila.itens().filter(function (i) { return i.estado === 'recusado'; }).map(function (i) {
       var id = i.tipo === 'gravarOrcado' ? Orcado.idDoNo(i.envio && i.envio.linha_orcamento_id) : null, no = id ? IDX[id] : null;
       var rec = id && RECUSA[id] && RECUSA[id].token === i.client_token ? RECUSA[id] : { motivo: i.motivo, resposta: {} };
-      var oque = i.tipo === 'gravarOrcado' ? 'Orçado de ' + (no ? no.nome : 'uma linha') + ': ' + fmtValor(i.envio.valor_orcado) : i.tipo === 'gravarClassificacao' ? 'Edição no Livro-Caixa' : 'Gravação';
-      return '<li><b>' + h(oque) + '</b><span>' + h(Orcado.recusa(rec.motivo, rec.resposta, fmtValor).texto) + '</span><button class="btn peq" type="button" data-econ="descartar-item" data-token="' + h(i.client_token) + '">Descartar</button></li>';
+      var oque = i.tipo === 'gravarOrcado' ? 'Orçado de ' + (no ? no.nome : 'uma linha') + ': ' + fmtValor(i.envio.valor_orcado) : i.tipo === 'gravarClassificacao' ? 'Edição no Livro-Caixa' : i.tipo === 'gravarSimulacao' ? simDizer(i.envio || {}) : 'Gravação';
+      return '<li><b>' + h(oque) + '</b><span>' + h(i.tipo === 'gravarSimulacao' ? Orcado.simRecusa(rec.motivo, simResposta(i.client_token), fmtValor) : Orcado.recusa(rec.motivo, rec.resposta, fmtValor).texto) + '</span><button class="btn peq" type="button" data-econ="descartar-item" data-token="' + h(i.client_token) + '">Descartar</button></li>';
     });
     abrirDialogo('econ-dialogo', '<h2>Gravações que não entraram</h2><p class="apoio">Nada some sozinho: cada uma fica aqui, com o que você digitou, até você descartar ou resolver ao lado do campo.</p><ul class="econ-lista">' +
       (linhas.join('') || '<li>Nenhuma.</li>') + '</ul><p><button class="btn" type="button" data-econ="fechar">Fechar</button></p>');
@@ -813,13 +1043,28 @@
     document.addEventListener('keydown', function (ev) {
       var t = ev.target, d = t && t.dataset;
       if (ev.key === 'Enter' && d && d.orc != null && d.n === '7' && t.blur) t.blur();
+      if (ev.key === 'Enter' && d && d.sim != null) setTimeout(function () { sincronizarSim(true); }, 0);   // a tela devolve o foco ao campo: o Enter já confirmou
     });
+    // a simulação grava quando a pessoa sai do campo (ou marca, desmarca, aperta Enter): nunca por tecla
+    ['focusout', 'change'].forEach(function (tipo) {
+      document.addEventListener(tipo, function (ev) {
+        var d = ev.target && ev.target.dataset;
+        if (d && (d.sim != null || d.simAj != null)) setTimeout(sincronizarSim, 0);
+      });
+    });
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') sincronizarSim(true); });
   }
   document.addEventListener('click', function (ev) {
-    var b = ev.target && ev.target.closest ? ev.target.closest('[data-econ], [data-act="econ-assinar"], [data-act="orc-voltar"]') : null;
+    var b = ev.target && ev.target.closest ? ev.target.closest('[data-econ], [data-act="econ-assinar"], [data-act="orc-voltar"], [data-act="virada-ok"], [data-act^="sim-"]') : null;
     if (!b) return;
     var a = b.dataset.econ, c = casa();
+    if (b.dataset.act === 'virada-ok') { viradaGravar(); return; }
     if (b.dataset.act === 'orc-voltar') { setTimeout(function () { var cc = casa(); if (cc) Object.keys(cc.S.orc.ed).forEach(confirmarCampo); }, 0); return; }
+    if (b.dataset.act === 'sim-desfazer' && Object.keys(SIM.reg).some(function (k) { return !!SIM.reg[k]; }) &&
+        !window.confirm('Recomeçar do orçado tira a simulação gravada na planilha (o histórico fica). Continuar?')) {
+      ev.stopImmediatePropagation(); return;   // este ouvinte vem antes do da tela: cancelar aqui é não recomeçar
+    }
+    if (String(b.dataset.act || '').indexOf('sim-') === 0) { setTimeout(sincronizarSim, 0); return; }   // acrescentar, tirar, recomeçar, voltar: depois de a tela fazer
     if (b.dataset.act === 'econ-assinar') { if (c) c.toast('O servidor ainda não assina o orçamento: nada foi gravado. Os valores digitados já estão gravados, linha a linha.'); return; }
     if (a === 'tentar') { aberto = false; abrir(); }
     else if (a === 'tentar-livro') { livro.estado = 'nada'; if (c) c.render(false); }
@@ -830,7 +1075,9 @@
     else if (a === 'ver-recusadas') verRecusadas();
     else if (a === 'descartar-item') {
       var tk = b.dataset.token, id = POR_TOKEN[tk];
-      if (id && RECUSA[id] && RECUSA[id].token === tk) resolverRecusa(id, 'descartar'); else fila.descartar(tk);
+      if (id && RECUSA[id] && RECUSA[id].token === tk) resolverRecusa(id, 'descartar');
+      else if (fila.itens().some(function (i) { return i.client_token === tk && i.tipo === 'gravarSimulacao'; })) simDescartar(tk);
+      else fila.descartar(tk);
       verRecusadas();
     }
     else if (a === 'fechar') fecharDialogo('econ-dialogo');
