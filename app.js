@@ -5,7 +5,7 @@
  * Esta casca fica em volta delas e é a única que fala com o mundo:
  *   · lê os números SÓ do árbitro (api.js → lerTela), remonta a árvore (telas/leitura.js) e só então carrega as telas;
  *   · nada de número no aparelho: o que o mockup guardava em localStorage vive em ECON.mem (memória da página); no aparelho ficam só a
- *     fila de gestos não enviados (fila.js) e as preferências sem número (econ_prefs_v1: esconder valores e colunas do Livro-Caixa);
+ *     fila de gestos não enviados (fila.js) e as preferências sem valor (econ_prefs_v1: esconder valores, colunas do Livro-Caixa e o ano do aviso de virada já lido);
  *   · cada orçado digitado vira `gravarOrcado` pela fila, com o id, a base e a revisão publicados; a recusa aparece ao lado do campo.
  *   · a Simulação confirmada vira `gravarSimulacao` pela mesma fila (só o que mudou frente ao gravado); o estado aparece na pílula da tela.
  * Prévia local: só com a página servida de 127.0.0.1 e ?previa=1 (tools/previa.js). Fora disso o parâmetro não faz nada.
@@ -28,11 +28,12 @@
   function lerPrefs() {
     try { var p = JSON.parse(localStorage.getItem(CHAVE_PREFS) || '{}'); return p && typeof p === 'object' && !Array.isArray(p) ? p : {}; } catch (e) { return {}; }
   }
-  function gravarPrefs(p) {   // só o que não é número: um sim/não e nomes de coluna (sem dígito)
+  function gravarPrefs(p) {   // nenhum valor: um sim/não, nomes de coluna (sem dígito) e o ano do aviso de virada já lido
     try {
       var limpo = {};
       if (p.valores_escondidos === true) limpo.valores_escondidos = true;
       if (Array.isArray(p.colunas) && p.colunas.length && p.colunas.every(function (c) { return typeof c === 'string' && /^[^0-9]{1,40}$/.test(c); })) limpo.colunas = p.colunas.slice(0, 40);
+      if (Number.isInteger(p.virada_lida) && p.virada_lida >= 2000 && p.virada_lida < 2100) limpo.virada_lida = p.virada_lida;
       if (Object.keys(limpo).length) localStorage.setItem(CHAVE_PREFS, JSON.stringify(limpo)); else localStorage.removeItem(CHAVE_PREFS);
     } catch (e) { /* modo privado: a preferência vale só nesta página */ }
   }
@@ -344,19 +345,22 @@
   // ---------------------------------------------------------------- virada do ano (CONTRATO, `virada_ano`)
   // Quando o ano de referência abre, a simulação feita para ele é PROPOSTA como orçado: aqui ela vai para a memória, onde `migrarGuardado`
   // (telas/painel.js) a acha e mostra o aviso; nada é gravado antes do «Entendi». «Sem orçado do ano» é linha a linha (`lerAlteracoes` e a fila):
-  // o publicado não serve de prova, o `orcado_rev` dele é do ano que o motor exportou (`exportar_orcado.py`), que pode ser o anterior.
+  // `orcado_chaves` traz toda linha que já tem orçado, também a que a rodada já incorporou (essa sai de `orcado`). O publicado não serve de prova:
+  // o `orcado_rev` dele é do ano que o motor exportou na última rodada, que pode ser o anterior.
   var VIRADA = null;   // ids que o «Entendi» grava
 
   function prepararVirada(alt) {
     VIRADA = null;
     var t = Orcado.simParaTela(Orcado.simSobreposicao(alt.simulacao || [], ANO).reg), tem = {};
-    (alt.orcado || []).forEach(function (a) { if (Number(a.ano_orcado) === ANO) tem[Orcado.idDoNo(a.linha_orcamento_id)] = true; });
+    (alt.orcado || []).concat(alt.orcado_chaves || []).forEach(function (a) { if (Number(a.ano_orcado) === ANO) tem[Orcado.idDoNo(a.linha_orcamento_id)] = true; });
     fila.itens().forEach(function (it) { if (it.tipo === 'gravarOrcado' && it.envio && it.envio.ano_orcado === ANO) tem[Orcado.idDoNo(it.envio.linha_orcamento_id)] = true; });
     var ed = {};
     Object.keys(t.ed).forEach(function (id) { if (!tem[id]) ed[id] = t.ed[id]; });
     var grava = Object.keys(ed).filter(function (id) { return IDX[id] && Orcado.grava(IDX[id]); });
     var comOrcado = Object.keys(tem).length > 0;
     if (comOrcado ? !grava.length : !(Object.keys(ed).length || t.novos.length || Object.keys(t.aj).length)) return;
+    // «Entendi» já dado num aviso sem linha a gravar (só item novo ou ajuste): não há o que a planilha lembre, lembra o aparelho
+    if (!grava.length && lerPrefs().virada_lida === ANO) return;
     VIRADA = grava;
     var g = JSON.parse(ECON.mem.getItem('casa.orcado.' + ANO) || 'null');
     if (!g) { ECON.mem.setItem('casa.simulacao.' + ANO, JSON.stringify({ ano: ANO, ed: ed, novos: t.novos, aj: t.aj })); return; }
@@ -372,17 +376,23 @@
   function viradaGravar() {
     var c = casa(), ids = VIRADA; VIRADA = null;
     if (!c || !ids) return;
+    if (!ids.length) { var p = lerPrefs(); p.virada_lida = ANO; gravarPrefs(p); return; }
     ids.forEach(function (id) {
       var e = c.S.orc.ed[id];
       if (!e || e.x == null || (id in ULTIMO)) return;                                  // apagado na tela, ou já gravado por um gesto no campo
       var ped = Orcado.pedido(IDX[id], e.x, ANO, 0); if (!ped) return;
       var item;
       try { item = fila.enfileirar('gravarOrcado', ped); }
-      catch (err) { c.toast('O navegador não deixou guardar este gesto (modo privado ou sem espaço): o valor NÃO foi gravado.'); return; }
+      catch (err) { VIRADA = ids; c.toast('O navegador não deixou guardar este gesto (modo privado ou sem espaço): o valor NÃO foi gravado.'); return; }   // segue proposta
       POR_TOKEN[item.client_token] = id; ULTIMO[id] = e.x; ESTADO[id] = { estado: 'pendente' };
     });
     refazerTela(); agendarDecorar();
   }
+
+  // quantos dos valores na tela são só proposta da virada: a pílula do Painel não pode dizer «gravado» deles
+  ECON.viradaPropostos = function (ed) {
+    return (VIRADA || []).filter(function (id) { return !(id in ULTIMO) && ed[id] && ed[id].x != null; }).length;
+  };
 
   // ---------------------------------------------------------------- Simulação gravada (CONTRATO, gravarSimulacao)
   // SIM.reg = o que a planilha terá quando a fila esvaziar, por linha. Cada gesto confirmado compara a tela com isso e manda só a diferença;
