@@ -172,7 +172,7 @@
       prepararOrcado(alt.orcado || []);
       prepararSim(alt.simulacao || []);
       prepararVirada(alt);
-      return carregarScripts(['telas/base.js', 'telas/painel.js', 'telas/simulacao.js', 'telas/pedir.js', 'telas/casca.js', 'telas/busca.js', 'telas/frases.js', 'telas/sino.js']).then(function () {
+      return carregarScripts(['telas/base.js', 'telas/painel.js', 'telas/simulacao.js', 'telas/pedir.js', 'telas/parcial.js', 'telas/casca.js', 'telas/busca.js', 'telas/frases.js', 'telas/sino.js']).then(function () {
         if (!window.__casa) { erroDeLeitura(false); return; }
         ligarSim();
         depoisDasTelas();
@@ -657,7 +657,10 @@
     var c = casa();
     return { oculto: !!(c && c.oculto()), money: window.money, fmt: window.fmt, pil: window.pil, dataBr: typeof dataBr === 'function' ? dataBr : function (x) { return x; }, mesPt: typeof mesPt === 'function' ? mesPt : function (x) { return x; } };
   }
-  ECON.comFrases = function (rota, html) { return window.Frases ? window.Frases.comCartao(html, window.Frases.cartao(ECON.FRASES, rota, formatadores())) : html; };
+  ECON.comFrases = function (rota, html) {
+    if (rota === 'painel' && window.Parcial && window.Frases) return window.Frases.comCartao(html, window.Parcial.cartao(ECON.D, formatadores()));   // D146: o mês parcial no topo do Painel (o Painel não tem frases, G157)
+    return window.Frases ? window.Frases.comCartao(html, window.Frases.cartao(ECON.FRASES, rota, formatadores())) : html;
+  };
   function ctxIr() { var c = casa(); return { S: c.S, render: c.render, pnIr: window.pnIr, rolarBloco: window.rolarBloco, rota: rotaAtual, doc: document }; }
   var pendente = null, sino = null;
   function aplicarPendente() {
