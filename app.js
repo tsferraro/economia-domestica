@@ -659,7 +659,9 @@
   }
   ECON.comFrases = function (rota, html) {
     if (rota === 'painel' && window.Parcial && window.Frases) return window.Frases.comCartao(html, window.Parcial.cartao(ECON.D, formatadores()));   // D146: o mês parcial no topo do Painel (o Painel não tem frases, G157)
-    return window.Frases ? window.Frases.comCartao(html, window.Frases.cartao(ECON.FRASES, rota, formatadores())) : html;
+    // BACKLOG 573: em Anos e no Fluxo, logo depois do cabeçalho, a frase que diz que o total já conta o mês parcial (texto do motor, nenhuma conta)
+    var inc = (rota === 'anos' || rota === 'fluxo') && window.Parcial && window.Parcial.inclui ? window.Parcial.inclui(ECON.D, rota) : '';
+    return window.Frases ? window.Frases.comCartao(html, window.Frases.cartao(ECON.FRASES, rota, formatadores()) + inc) : html;
   };
   function ctxIr() { var c = casa(); return { S: c.S, render: c.render, pnIr: window.pnIr, rolarBloco: window.rolarBloco, rota: rotaAtual, doc: document }; }
   var pendente = null, sino = null;
