@@ -655,7 +655,7 @@
   }
   function formatadores() {
     var c = casa();
-    return { oculto: !!(c && c.oculto()), money: window.money, fmt: window.fmt, pil: window.pil, dataBr: typeof dataBr === 'function' ? dataBr : function (x) { return x; }, mesPt: typeof mesPt === 'function' ? mesPt : function (x) { return x; } };
+    return { oculto: !!(c && c.oculto()), money: window.money, fmt: window.fmt, pil: window.pil, dataBr: typeof dataBr === 'function' ? dataBr : function (x) { return x; }, mesPt: typeof mesPt === 'function' ? mesPt : function (x) { return x; }, pop: typeof pop === 'function' ? pop : null };   // pop: o ⓘ do cartão do mês parcial (telas/painel.js)
   }
   ECON.comFrases = function (rota, html) {
     if (rota === 'painel' && window.Parcial && window.Frases) return window.Frases.comCartao(html, window.Parcial.cartao(ECON.D, formatadores()));   // D146: o mês parcial no topo do Painel (o Painel não tem frases, G157)

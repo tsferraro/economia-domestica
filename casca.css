@@ -227,21 +227,26 @@ div.econ-recusa-linha{grid-column:1/-1;margin:2px 0 8px}
 .frases .fr-l:focus-visible{outline:2px solid var(--marca);outline-offset:0}
 .frases .fr-l[disabled]{cursor:default}.frases .fr-l[disabled] .fr-ir{display:none}
 @media (max-width:767px){.frases{padding:14px 16px}.frases h2{font-size:1.1875rem}}
-/* ---------- D146 · o mês em andamento no topo do Painel (telas/parcial.js): o mesmo cartão das frases; um bloco por mês parcial, o chip âmbar diz «parcial» ---------- */
-.parcial{background:var(--sup);border:1px solid var(--borda);border-radius:16px;padding:16px 20px;display:grid;gap:14px;box-shadow:var(--sombra);margin:0 0 20px;min-width:0}
-.parcial .pc-mes{display:grid;gap:6px;min-width:0}
-.parcial .pc-mes + .pc-mes{padding-top:14px;border-top:1px solid var(--borda)}
-.parcial .pc-t{margin:0;font-size:1.25rem;line-height:1.4;font-weight:600;color:var(--txt-1);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.parcial p{margin:0;font-size:1.125rem;line-height:1.45}
-.parcial .pc-bl{margin:2px 0;padding:0;list-style:none;display:grid;gap:2px}
-.parcial .pc-bl li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 16px;padding:8px 0;border-bottom:1px solid var(--borda);font-size:1.125rem}
-.parcial .pc-nome{min-width:0;overflow-wrap:break-word}
-.parcial .pc-v{display:grid;justify-items:end;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-.parcial .pc-v .apoio{font-size:1rem}
-.parcial .pc-tot b,.parcial .pc-acl b,.parcial .pc-v b{font-weight:700}
-.parcial .pc-ir{display:inline-flex;align-items:center;min-height:44px;color:var(--marca);font-weight:600}
-.parcial .pc-nota{color:var(--txt-2);font-size:1rem}
-@media (max-width:767px){.parcial{padding:14px 16px}.parcial .pc-t{font-size:1.1875rem}}
+/* ---------- D146 · o mês em andamento no topo do Painel (telas/parcial.js): o mesmo cartão das frases; um bloco por mês parcial, o chip âmbar diz «parcial».
+   Classe própria `.pc-cartao` (conserto desenho r1, G1): a `.parcial` sem escopo pegava a coluna do gráfico `div.col-c.parcial` (telas/base.js, colunas()) e encolhia a barra. ---------- */
+.pc-cartao{background:var(--sup);border:1px solid var(--borda);border-radius:16px;padding:16px 20px;display:grid;gap:14px;box-shadow:var(--sombra);margin:0 0 20px;min-width:0}
+.pc-cartao .pc-mes{display:grid;gap:6px;min-width:0}
+.pc-cartao .pc-mes + .pc-mes{padding-top:14px;border-top:1px solid var(--borda)}
+.pc-cartao .pc-t{margin:0;font-size:1.25rem;line-height:1.4;font-weight:600;color:var(--txt-1);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pc-cartao .pc-t .info-b{margin-left:-6px}
+.pc-cartao p{margin:0;font-size:1.125rem;line-height:1.45}
+.pc-cartao .pc-bl{margin:2px 0;padding:0;list-style:none;display:grid;gap:2px}
+.pc-cartao .pc-bl li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 16px;padding:8px 0;border-bottom:1px solid var(--borda);font-size:1.125rem}
+.pc-cartao .pc-nome{min-width:0;overflow-wrap:break-word}
+.pc-cartao .pc-v{display:grid;justify-items:end;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pc-cartao .pc-v .apoio{font-size:1rem}
+/* o valor em negrito, o rótulo em 500 (conserto desenho r1, item 3) */
+.pc-cartao .pc-rot{font-weight:500}
+.pc-cartao .pc-tot b,.pc-cartao .pc-acl b,.pc-cartao .pc-v b{font-weight:700;font-variant-numeric:tabular-nums}
+/* o link numa linha própria, alvo de 48 px (conserto desenho r1, item 5): fora do parágrafo, não abre a entrelinha */
+.pc-cartao .pc-acao{display:flex}
+.pc-cartao .pc-ir{display:inline-flex;align-items:center;min-height:48px;color:var(--marca);font-weight:600}
+@media (max-width:767px){.pc-cartao{padding:14px 16px}.pc-cartao .pc-t{font-size:1.1875rem}}
 /* o trecho a que a frase ou o aviso levou fica marcado por um instante (contorno, sem movimento) */
 .econ-alvo{outline:2px solid var(--marca);outline-offset:4px;border-radius:16px}
 
